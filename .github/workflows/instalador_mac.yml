@@ -2,10 +2,6 @@ name: Crear instalador Mac de prueba
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
-    paths:
-      - '.github/workflows/instalador_mac.yml'
 
 permissions:
   contents: read
@@ -23,15 +19,28 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_OSX_ARCHITECTURES='arm64;x86_64' \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 \
+            -DCMAKE_CXX_FLAGS=-DDONT_SET_USING_JUCE_NAMESPACE=1
 
       - name: Compilar
-        run: cmake --build build --config Release --parallel 2
+        shell: bash
+        run: |
+          set +e
+          cmake --build build --config Release --parallel 2 2>&1 | tee /tmp/xv-compile.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            grep -E 'error:|fatal error:' /tmp/xv-compile.log | head -10 | while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              echo "::error::$line"
+            done
+          fi
+          exit "$result"
 
       - name: Verificar componentes y preparar instalador
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'echo "::error::Fallo en linea $LINENO al preparar ${ITEM:-el paquete}: $BASH_COMMAND"' ERR
           ROOT="build/XVBassPedal_artefacts/Release"
           AU="$ROOT/AU/XV Bass Pedal.component"
           VST="$ROOT/VST3/XV Bass Pedal.vst3"
@@ -41,7 +50,7 @@ jobs:
             codesign --force --deep --sign - "$ITEM"
             codesign --verify --deep --strict --verbose=2 "$ITEM"
             EXECUTABLE=$(defaults read "$(pwd)/$ITEM/Contents/Info" CFBundleExecutable)
-            lipo -verify_arch arm64 x86_64 "$ITEM/Contents/MacOS/$EXECUTABLE"
+            lipo "$ITEM/Contents/MacOS/$EXECUTABLE" -verify_arch arm64 x86_64
           done
           mkdir -p paquete/Library/Audio/Plug-Ins/Components \
                    paquete/Library/Audio/Plug-Ins/VST3 \

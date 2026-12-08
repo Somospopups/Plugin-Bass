@@ -1,9 +1,11 @@
 name: Probar instalador Mac
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
-    paths: ['.github/workflows/probar_instalador_mac.yml']
+    inputs:
+      run-id:
+        description: 'ID de la ejecucion de "Crear instalador Mac de prueba" que genero el .pkg'
+        required: true
+        type: string
 permissions:
   actions: read
   contents: read
@@ -15,8 +17,8 @@ jobs:
       - name: Descargar instalador generado
         uses: actions/download-artifact@v4
         with:
-          name: XV-Bass-Pedal-instalador-Mac-prueba-4
-          run-id: 43337951661
+          name: XV-Bass-Pedal-instalador-Mac-prueba
+          run-id: ${{ inputs.run-id }}
           github-token: ${{ github.token }}
       - name: Instalar el paquete
         shell: bash

@@ -1470,7 +1470,7 @@ public:
 
         auto savePng = [] (const std::string& p, const juce::Image& im) -> bool
         {
-            juce::File jf (juce::String (p));
+            juce::File jf {juce::String (p)};
             jf.deleteFile();
             juce::FileOutputStream fos (jf);
             if (! fos.openedOk()) return false;

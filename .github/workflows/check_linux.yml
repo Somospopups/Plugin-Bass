@@ -1,0 +1,51 @@
+name: Compilar en Linux (verificacion rapida)
+
+# Compila VST3 + Standalone en Ubuntu para detectar errores de compilacion
+# rapido antes de usar los runners de Mac/Windows/iOS. Solo manual por ahora:
+# despues de la primera ejecucion exitosa se puede agregar un trigger de push.
+on:
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    name: Ubuntu - VST3 + Standalone
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Instalar dependencias de compilacion
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config \
+            libasound2-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxinerama-dev libfreetype6-dev \
+            libfontconfig1-dev libgl1-mesa-dev
+
+      - name: Clonar JUCE 8.0.4
+        run: git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git /tmp/JUCE
+
+      - name: Configurar CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR=/tmp/JUCE
+
+      - name: Compilar
+        shell: bash
+        run: |
+          set +e
+          cmake --build build --parallel 2 2>&1 | tee /tmp/xv-linux-build.log
+          result=${PIPESTATUS[0]}
+          if [ "$result" -ne 0 ]; then
+            grep -E 'error:|fatal error:|undefined reference' /tmp/xv-linux-build.log | head -20 | while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              echo "::error::$line"
+            done
+          fi
+          exit "$result"
+
+      - name: Verificar artefactos
+        run: |
+          test -d "build/XVBassPedal_artefacts/Release/VST3/XV Bass Pedal.vst3"
+          find "build/XVBassPedal_artefacts/Release/Standalone" -maxdepth 1 -type f -perm -u+x | grep .
+          echo "VST3 y Standalone generados correctamente"
