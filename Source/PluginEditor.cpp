@@ -533,7 +533,7 @@ void XVBassPedalAudioProcessorEditor::paint (juce::Graphics& g)
 
     juce::String tunerBtnText = "Afinador";
     if (tunerOpen && latestTunerReading.hasSignal)
-        tunerBtnText = juce::String (latestTunerReading.noteName) + juce::String (latestTunerReading.octave);
+        tunerBtnText = juce::String (latestTunerReading.noteNameEs) + juce::String (latestTunerReading.octave);
 
     g.setFont (boldFont);
     const float dotR   = juce::jmax (2.2f, 4.4f * sy);

@@ -15,7 +15,8 @@ struct TunerReading
     float rawCents   = 0.0f;
     int   midiNote   = 0;
     int   octave     = 1;
-    const char* noteName   = "--";
+    const char* noteName   = "--";   // C, C#, D, Eb...
+    const char* noteNameEs = "--";   // Do, Do#, Re, Mib... (do-re-mi)
     const char* stringHint = "Tocá una cuerda";
 };
 
@@ -217,6 +218,10 @@ public:
         static constexpr const char* kNoteNames[12] = {
             "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"
         };
+        // Nombres en solfeo latino (do-re-mi), misma convencion de sostenidos/bemoles
+        static constexpr const char* kNoteNamesEs[12] = {
+            "Do", "Do#", "Re", "Mib", "Mi", "Fa", "Fa#", "Sol", "Lab", "La", "Sib", "Si"
+        };
 
         const int noteIdx = ((nearestMidi % 12) + 12) % 12;
         const int octave  = (nearestMidi / 12) - 1;
@@ -229,6 +234,7 @@ public:
         out.midiNote   = nearestMidi;
         out.octave     = octave;
         out.noteName   = kNoteNames[noteIdx];
+        out.noteNameEs = kNoteNamesEs[noteIdx];
         out.stringHint = getBassStringHint (nearestMidi);
 
         lastValidReading = out;

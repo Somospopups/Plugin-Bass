@@ -1340,14 +1340,32 @@ public:
             g.fillEllipse (nx2 - 3.3f * sc, ny2 - 3.3f * sc, 6.6f * sc, 6.6f * sc);
         }
 
+        const bool showNote = reading.hasSignal;
+        const juce::String noteEs = showNote ? juce::String (reading.noteNameEs) : juce::String ("--");
+        const juce::String noteEn = showNote
+            ? (juce::String (reading.noteName) + juce::String (reading.octave))
+            : juce::String();
+
+        const juce::Font bigFont   = makeXvFont (42.0f * sc, juce::Font::bold);
+        const juce::Font smallFont = makeXvFont (16.5f * sc, juce::Font::bold);
+        const float wBig   = measureXvStringWidth (bigFont, noteEs);
+        const float wSmall = noteEn.isNotEmpty() ? measureXvStringWidth (smallFont, " " + noteEn) : 0.0f;
+        const float startX = cx - (wBig + wSmall) * 0.5f;
+        const float boxTop = arcCy - 34.0f * sc;
+
         g.setColour (reading.hasSignal ? (inTune ? juce::Colour (0xff30d158) : juce::Colours::white)
                                        : juce::Colour (0xff71717a));
-        g.setFont (makeXvFont (42.0f * sc, juce::Font::bold));
-        const juce::String noteStr = reading.hasSignal
-            ? (juce::String (reading.noteName) + juce::String (reading.octave))
-            : "--";
-        g.drawText (noteStr, juce::Rectangle<float> (cx - 76.0f * sc, arcCy - 34.0f * sc, 152.0f * sc, 44.0f * sc),
-                    juce::Justification::centred, false);
+        g.setFont (bigFont);
+        g.drawText (noteEs, juce::Rectangle<float> (startX, boxTop, wBig + 4.0f * sc, 44.0f * sc),
+                    juce::Justification::centredLeft, false);
+
+        if (noteEn.isNotEmpty())
+        {
+            g.setColour (juce::Colour (0xffa1a1aa));
+            g.setFont (smallFont);
+            g.drawText (" " + noteEn, juce::Rectangle<float> (startX + wBig, boxTop + 22.0f * sc, wSmall + 4.0f * sc, 18.0f * sc),
+                        juce::Justification::centredLeft, false);
+        }
 
         juce::String guideText = "Toca una cuerda al aire";
         if (reading.hasSignal)

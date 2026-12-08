@@ -139,9 +139,10 @@ CaseResult testCase (const std::string& name,
     res.expectedNote = expectedNote;
 
     // Medir en la segunda mitad de la señal (ya asentado)
+    static const char* kEs[12] = {"Do","Do#","Re","Mib","Mi","Fa","Fa#","Sol","Lab","La","Sib","Si"};
     std::vector<float> centsTail;
     int noteHits = 0, noteFrames = 0;
-    int wrongOctave = 0;
+    int wrongOctave = 0, wrongEs = 0;
     for (size_t i = readings.size() / 2; i < readings.size(); ++i) {
         const auto& r = readings[i];
         if (! r.hasSignal) continue;
@@ -149,6 +150,9 @@ CaseResult testCase (const std::string& name,
         if (r.midiNote == expectedNote) {
             ++noteHits;
             centsTail.push_back (r.cents);
+            const char* wantEs = kEs[((expectedNote % 12) + 12) % 12];
+            if (std::string (r.noteNameEs) != wantEs)
+                ++wrongEs;   // nombre en solfeo incorrecto
         } else if (std::abs (r.midiNote - expectedNote) == 12) {
             ++wrongOctave;   // salto de octava
         }
@@ -176,14 +180,14 @@ CaseResult testCase (const std::string& name,
     res.framesToLock = framesToLock;
 
     const float noteRatio = static_cast<float> (noteHits) / noteFrames;
-    const bool noteOk = noteRatio >= 0.90f && wrongOctave == 0;
+    const bool noteOk = noteRatio >= 0.90f && wrongOctave == 0 && wrongEs == 0;
     const bool centsOk = res.maxAbsCents <= maxAbsCentsTolerance;
     res.pass = noteOk && centsOk;
 
     char buf[256];
     std::snprintf (buf, sizeof (buf),
-                   "nota ok=%.0f%% octava_err=%d cents mediana=%+.2f (esp %+.0f) desvio_max=%.2f lock=%d frames",
-                   noteRatio * 100.f, wrongOctave, res.medianCents, expectedCents,
+                   "nota ok=%.0f%% octava_err=%d solfeo_err=%d cents mediana=%+.2f (esp %+.0f) desvio_max=%.2f lock=%d frames",
+                   noteRatio * 100.f, wrongOctave, wrongEs, res.medianCents, expectedCents,
                    res.maxAbsCents, framesToLock);
     res.detail = buf;
     return res;
