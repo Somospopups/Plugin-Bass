@@ -27,6 +27,12 @@ jobs:
       - name: Clonar JUCE 8.0.4
         run: git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git /tmp/JUCE
 
+      - name: Tests del afinador (sin JUCE)
+        shell: bash
+        run: |
+          g++ -O2 -std=c++17 -Wall -Wextra -o tuner_test tools/tuner_test.cpp
+          ./tuner_test
+
       - name: Configurar CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR=/tmp/JUCE
 
