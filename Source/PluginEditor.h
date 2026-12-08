@@ -1341,9 +1341,11 @@ public:
         }
 
         const bool showNote = reading.hasSignal;
-        const juce::String noteEs = showNote ? juce::String (reading.noteNameEs) : juce::String ("--");
+        // fromUTF8: juce::String(const char*) interpreta byte a byte y rompe
+        // los hints con acentos/centros ("4a Cuerda · Mi (E1)" -> "Â·")
+        const juce::String noteEs = showNote ? juce::String::fromUTF8 (reading.noteNameEs) : juce::String ("--");
         const juce::String noteEn = showNote
-            ? (juce::String (reading.noteName) + juce::String (reading.octave))
+            ? (juce::String::fromUTF8 (reading.noteName) + juce::String (reading.octave))
             : juce::String();
 
         const juce::Font bigFont   = makeXvFont (42.0f * sc, juce::Font::bold);
@@ -1387,7 +1389,7 @@ public:
         g.drawText (guideText, badgeRect, juce::Justification::centred, false);
 
         const juce::String subInfo = reading.hasSignal
-            ? (juce::String (reading.stringHint) + "  |  " + juce::String (reading.freqHz, 1) + " Hz")
+            ? (juce::String::fromUTF8 (reading.stringHint) + "  |  " + juce::String (reading.freqHz, 1) + " Hz")
             : "B0 - E1 - A1 - D2 - G2 - Drop D";
         g.setColour (juce::Colour (0xff8e8e93));
         g.setFont (makeXvFont (10.6f * sc, juce::Font::plain));
