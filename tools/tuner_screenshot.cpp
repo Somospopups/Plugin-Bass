@@ -1,7 +1,7 @@
 // Renderiza la tarjeta del afinador XV con el codigo REAL de pintura (JUCE offscreen).
 // Usa el afinador real con senales sinteticas, asi que la lectura mostrada es autentica.
 //
-//   ./tuner_screenshot [intune|flat] [salida.png]
+//   ./tuner_screenshot [intune|flat|wrong|menu] [salida.png]
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
@@ -38,9 +38,12 @@ int main (int argc, char** argv)
     auto& tuner = proc.getTuner();
     tuner.prepare (48000.0);
 
-    // E1 = 41.203 Hz; "flat" desafinado -17 cents (zona roja)
+    // "intune": E1 afinada; "flat": E1 -17 ct; "wrong": Eb1 (falta 1 semiton a E1)
+    const bool wrong = (mode == "wrong");
+    const double hz = wrong ? 38.891 : 41.203;
     const double centsOff = (mode == "flat") ? -17.0 : 0.4;
-    auto sig = makeNote (41.203, 1.2, centsOff);
+    auto sig = makeNote (hz, 1.2, centsOff);
+    proc.setTuningIndex (0); // Mi estandar
 
     xvdsp::TunerReading r;
     const int block = 240;          // 5 ms
@@ -66,6 +69,8 @@ int main (int argc, char** argv)
     const int W = 1020, H = 600;    // 2x de510x300 (tamano real de la tarjeta)
     card.setBounds (0, 0, W, H);
     card.updateReading (r);
+    if (mode == "menu")
+        card.setTuningMenuOpen (true);
 
     juce::Image img (juce::Image::ARGB, W, H, true);
     juce::Graphics g (img);

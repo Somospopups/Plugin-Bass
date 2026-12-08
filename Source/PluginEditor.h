@@ -1235,6 +1235,9 @@ public:
         repaint();
     }
 
+    // Para capturas headless (tools/tuner_screenshot): abrir el menu de afinaciones
+    void setTuningMenuOpen (bool open) { tuningMenuOpen = open; }
+
     void paint (juce::Graphics& g) override
     {
         const auto b = getLocalBounds().toFloat();
@@ -1287,12 +1290,47 @@ public:
         g.drawText ("Silenciar", muteToggleRect.withRight (pillSwitch.getX() - 5.0f * sc),
                     juce::Justification::centredRight, false);
 
+        // Chip de seleccion de afinacion (abre la lista desplegable)
+        tuningRect = { a4PlusRect.getRight() + 5.0f * sc, topY,
+                       muteToggleRect.getX() - a4PlusRect.getRight() - 10.0f * sc, 21.0f * sc };
+        const int tIdx = juce::jlimit (0, xvdsp::kNumTunings - 1, processor.getTuningIndex());
+        g.setColour (juce::Colours::white.withAlpha (tuningMenuOpen ? 0.18f : 0.08f));
+        g.fillRoundedRectangle (tuningRect, 10.5f * sc);
+        if (tuningMenuOpen)
+        {
+            g.setColour (juce::Colour (0xff30d158).withAlpha (0.55f));
+            g.drawRoundedRectangle (tuningRect, 10.5f * sc, 1.0f * sc);
+        }
+        {
+            const juce::String tName = juce::String::fromUTF8 (xvdsp::kTunings[tIdx].name);
+            float fs = 10.8f * sc;
+            auto tf = makeXvFont (fs, juce::Font::bold);
+            const float maxW = tuningRect.getWidth() - 8.0f * sc;
+            while (fs > 7.6f * sc && measureXvStringWidth (tf, tName) > maxW)
+            {
+                fs -= 0.4f * sc;
+                tf = makeXvFont (fs, juce::Font::bold);
+            }
+            g.setFont (tf);
+            g.setColour (juce::Colour (0xffebebf0));
+            g.drawText (tName, tuningRect, juce::Justification::centred, false);
+        }
+
         const float cx = card.getCentreX();
         const float arcCy = card.getY() + 126.0f * sc;
         const float arcR  = 82.0f * sc;
 
-        const bool inTune   = reading.hasSignal && std::fabs (reading.cents) <= 2.8f;
-        const bool nearTune = reading.hasSignal && std::fabs (reading.cents) <= 12.0f;
+        // Nota exacta -> guia respecto de la afinacion elegida (o cromatico)
+        const float exactMidi = reading.midiNote + reading.rawCents / 100.0f;
+        const xvdsp::TuningGuide guide = reading.hasSignal
+            ? xvdsp::computeTuningGuide (exactMidi, processor.getTuningIndex())
+            : xvdsp::TuningGuide {};
+        const float dispCents = reading.hasSignal
+            ? (guide.hasTarget ? guide.offsetCents : reading.cents)
+            : 0.0f;
+
+        const bool inTune   = reading.hasSignal && std::fabs (dispCents) <= 2.8f;
+        const bool nearTune = reading.hasSignal && std::fabs (dispCents) <= 12.0f;
         const juce::Colour stateCol = ! reading.hasSignal
             ? juce::Colour (0xff52525b)
             : (inTune ? juce::Colour (0xff30d158) : (nearTune ? juce::Colour (0xffffd60a) : juce::Colour (0xffff453a)));
@@ -1315,7 +1353,7 @@ public:
 
             if (reading.hasSignal)
             {
-                const float centNorm = juce::jlimit (-1.0f, 1.0f, reading.cents / 50.0f);
+                const float centNorm = juce::jlimit (-1.0f, 1.0f, dispCents / 50.0f);
                 if (std::fabs (norm - centNorm) < 0.08f || (isCenter && inTune))
                     tickCol = stateCol;
             }
@@ -1326,7 +1364,7 @@ public:
 
         if (reading.hasSignal)
         {
-            const float centNorm = juce::jlimit (-1.0f, 1.0f, reading.cents / 50.0f);
+            const float centNorm = juce::jlimit (-1.0f, 1.0f, dispCents / 50.0f);
             const float needleAng = centNorm * 1.12f - juce::MathConstants<float>::halfPi;
             const float nx1 = cx + std::cos (needleAng) * (arcR - 28.0f * sc);
             const float ny1 = arcCy + std::sin (needleAng) * (arcR - 28.0f * sc);
@@ -1372,13 +1410,28 @@ public:
         juce::String guideText = "Toca una cuerda al aire";
         if (reading.hasSignal)
         {
-            const int ctInt = juce::roundToInt (reading.cents);
             if (inTune)
+            {
                 guideText = "AFINADO PERFECTO";
-            else if (reading.cents < 0.0f)
-                guideText = "Subir tension (" + juce::String (ctInt) + " ct)";
+            }
+            else if (! guide.hasTarget || std::fabs (dispCents) <= 50.0f)
+            {
+                const int ctInt = juce::roundToInt (dispCents);
+                if (dispCents < 0.0f)
+                    guideText = "Subir tension (" + juce::String (ctInt) + " ct)";
+                else
+                    guideText = "Aflojar cuerda (+" + juce::String (ctInt) + " ct)";
+            }
             else
-                guideText = "Aflojar cuerda (+" + juce::String (ctInt) + " ct)";
+            {
+                // Mas de medio tono del objetivo: se cuenta en semitonos
+                const int n = juce::jmax (1, guide.semitonesAway);
+                const juce::String unit = (n ==1)
+                    ? juce::String::fromUTF8 (" semitón")
+                    : juce::String (" semitonos");
+                guideText = (dispCents <0.0f ? juce::String ("Subir ") : juce::String ("Aflojar "))
+                          + juce::String (n) + unit;
+            }
         }
 
         const juce::Rectangle<float> badgeRect (cx - 102.0f * sc, arcCy + 13.0f * sc, 204.0f * sc, 21.0f * sc);
@@ -1388,18 +1441,116 @@ public:
         g.setFont (makeXvFont (11.5f * sc, juce::Font::bold));
         g.drawText (guideText, badgeRect, juce::Justification::centred, false);
 
-        const juce::String subInfo = reading.hasSignal
-            ? (juce::String::fromUTF8 (reading.stringHint) + "  |  " + juce::String (reading.freqHz, 1) + " Hz")
-            : "B0 - E1 - A1 - D2 - G2 - Drop D";
+        juce::String subInfo;
+        if (reading.hasSignal)
+        {
+            if (guide.hasTarget)
+            {
+                const int ti = ((guide.targetMidi % 12) + 12) % 12;
+                subInfo = juce::String (guide.stringNumber)
+                        + juce::String::fromUTF8 ("a → ")
+                        + juce::String::fromUTF8 (xvdsp::kNoteNamesEs[ti])
+                        + juce::String (guide.targetMidi / 12 - 1)
+                        + " (" + juce::String::fromUTF8 (xvdsp::kNoteNames[ti]) + ")"
+                        + "  |  " + juce::String (reading.freqHz, 1) + " Hz";
+            }
+            else
+            {
+                subInfo = juce::String::fromUTF8 (reading.stringHint)
+                        + "  |  " + juce::String (reading.freqHz, 1) + " Hz";
+            }
+        }
+        else
+        {
+            const int tIdxIdle = juce::jlimit (0, xvdsp::kNumTunings - 1, processor.getTuningIndex());
+            const auto& tIdle = xvdsp::kTunings[tIdxIdle];
+            if (tIdle.numStrings > 0)
+            {
+                subInfo = juce::String::fromUTF8 (tIdle.name) + ": ";
+                for (int i = 0; i < tIdle.numStrings; ++i)
+                {
+                    const int m = tIdle.targetMidi[i];
+                    if (i > 0)
+                        subInfo += juce::String::fromUTF8 (" · ");
+                    subInfo += juce::String::fromUTF8 (xvdsp::kNoteNamesEs[((m % 12) + 12) % 12])
+                             + juce::String (m / 12 - 1);
+                }
+            }
+            else
+            {
+                subInfo = juce::String::fromUTF8 ("Modo cromático · sin objetivos de cuerda");
+            }
+        }
         g.setColour (juce::Colour (0xff8e8e93));
         g.setFont (makeXvFont (10.6f * sc, juce::Font::plain));
         g.drawText (subInfo, juce::Rectangle<float> (card.getX(), card.getBottom() - 22.0f * sc, w - 8.0f * sc, 17.0f * sc),
                     juce::Justification::centred, false);
+
+        // Lista desplegable de afinaciones (se dibuja al final para quedar encima)
+        if (tuningMenuOpen)
+        {
+            const float rowH = 19.0f * sc;
+            const float popW = juce::jmax (tuningRect.getWidth(), 96.0f * sc);
+            const juce::Rectangle<float> pop (tuningRect.getX(), tuningRect.getBottom() + 2.0f * sc,
+                                              popW, rowH * xvdsp::kNumTunings + 6.0f * sc);
+            tuningMenuRect = pop;
+
+            g.setColour (juce::Colour (0xf616161a));
+            g.fillRoundedRectangle (pop, 10.0f * sc);
+            g.setColour (juce::Colours::white.withAlpha (0.18f));
+            g.drawRoundedRectangle (pop, 10.0f * sc, 1.0f);
+
+            for (int i = 0; i < xvdsp::kNumTunings; ++i)
+            {
+                const auto r = juce::Rectangle<float> (pop.getX() + 3.0f * sc, pop.getY() + 3.0f * sc + i * rowH,
+                                                       popW - 6.0f * sc, rowH - 1.0f * sc);
+                const bool sel = (i == tIdx);
+                if (sel)
+                {
+                    g.setColour (juce::Colour (0xff30d158).withAlpha (0.18f));
+                    g.fillRoundedRectangle (r, 6.0f * sc);
+                }
+                g.setColour (sel ? juce::Colour (0xff30d158) : juce::Colour (0xffd4d4d8));
+                g.setFont (makeXvFont (10.4f * sc, sel ? juce::Font::bold : juce::Font::plain));
+                g.drawText (juce::String::fromUTF8 (xvdsp::kTunings[i].name),
+                            r.reduced (7.0f * sc, 0.0f), juce::Justification::centredLeft, false);
+            }
+        }
+        else
+        {
+            tuningMenuRect = {};
+        }
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto pt = e.position;
+
+        // Lista desplegable de afinaciones abierta
+        if (tuningMenuOpen)
+        {
+            if (tuningMenuRect.contains (pt))
+            {
+                const float sc = getLocalBounds().getWidth() / 330.0f;
+                const float rowH = 19.0f * sc;
+                const float localY = pt.y - (tuningMenuRect.getY() + 3.0f * sc);
+                const int row = static_cast<int> (localY / rowH);
+                if (row >= 0 && row < xvdsp::kNumTunings && (localY - row * rowH) < (rowH - 1.0f * sc))
+                {
+                    processor.setTuningIndex (row);
+                }
+            }
+            tuningMenuOpen = false;
+            repaint();
+            return;
+        }
+
+        if (tuningRect.expanded (3.0f).contains (pt))
+        {
+            tuningMenuOpen = true;
+            repaint();
+            return;
+        }
         if (closeRect.expanded (4.0f).contains (pt))
         {
             if (onClose) onClose();
@@ -1431,6 +1582,8 @@ private:
     xvdsp::TunerReading reading {};
 
     juce::Rectangle<float> closeRect, muteToggleRect, a4MinusRect, a4PlusRect;
+    juce::Rectangle<float> tuningRect, tuningMenuRect;
+    bool tuningMenuOpen = false;
 };
 
 //==============================================================================

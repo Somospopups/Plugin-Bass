@@ -70,6 +70,15 @@ def split_amalgam(src_path: str, n_parts: int, platform_block: bool):
         for u in bucket:
             part += u
         out = f"{base}_xvpart{idx}.cpp"
+        new = ''.join(part)
+        try:  # no reescribir si no cambió: preserva el mtime para el cache del .o
+            with open(out, newline='\n') as f:
+                if f.read() == new:
+                    out_paths.append(out)
+                    print(f"  {os.path.basename(out)}: sin cambios")
+                    continue
+        except FileNotFoundError:
+            pass
         with open(out, 'w', newline='\n') as f:
             f.writelines(part)
         out_paths.append(out)
@@ -78,8 +87,8 @@ def split_amalgam(src_path: str, n_parts: int, platform_block: bool):
 
 
 if __name__ == '__main__':
-    home = os.path.expanduser('~')
-    juce = os.path.join(home, 'JUCE/8.0.4/modules')
+    juce_root = os.environ.get('JUCE_DIR') or os.path.expanduser('~/JUCE/8.0.4')
+    juce = os.path.join(juce_root, 'modules')
     print('Partiendo juce_gui_basics.cpp en 4...')
     split_amalgam(os.path.join(juce, 'juce_gui_basics/juce_gui_basics.cpp'),
                   4, platform_block=True)

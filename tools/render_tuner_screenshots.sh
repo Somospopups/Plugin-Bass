@@ -15,24 +15,26 @@ export C_INCLUDE_PATH="$HOME/local/usr/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH
 export LIBRARY_PATH="$HOME/local/usr/lib/x86_64-linux-gnu${LIBRARY_PATH:+:$LIBRARY_PATH}"
 export PKG_CONFIG_PATH="$HOME/local/usr/lib/x86_64-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 
-JUCE_MOD="${JUCE_DIR:-$HOME/JUCE/8.0.4}/modules"
-OUT=build_shots
+export JUCE_DIR="${JUCE_DIR:-$HOME/JUCE/8.0.4}"
+JUCE_MOD="$JUCE_DIR/modules"
+OUT="${XV_SHOTS_DIR:-build_shots}"
 mkdir -p "$OUT"
 
 echo "== 0/4 Partiendo amalgamados de JUCE =="
 python3 tools/split_juce_amalgam.py
 
 echo "== 1/4 BinaryData (8 graficos del pedal) =="
+ABS_OUT="$(cd "$OUT" && pwd)"
 for png in pedal_base_active pedal_base_bypass knob_pointer_filmstrip_128 \
            cab_switch_0_bass cab_switch_1_punk cab_switch_2_clean \
            footswitch_0_up footswitch_1_down; do
-  [ -f "$OUT/$png.o" ] || (cd Resources && ld -r -b binary "$png.png" -o "../$OUT/$png.o")
+  [ -f "$OUT/$png.o" ] || (cd Resources && ld -r -b binary "$png.png" -o "$ABS_OUT/$png.o")
 done
 
 if [ ! -f "$OUT/BinaryData.cpp" ]; then
 cat > "$OUT/BinaryData.cpp" <<'EOF'
 // Wrapper de los objetos binarios generados por `ld -b binary`
-#include "../syntax_shim/BinaryData.h"
+#include "BinaryData.h"   // resuelto via -I syntax_shim
 extern "C" {
 #define DECL(sym) \
     extern const unsigned char _binary_##sym##_start[]; \
@@ -88,10 +90,13 @@ CXXFLAGS=(-O0 -g0 -std=c++17 -w -pthread
 CXXFLAGS+=($(pkg-config --cflags freetype2 fontconfig))
 
 echo "== 2/4 Compilando TUs (una a una, .o persistentes) =="
-compile() { # <src> <obj>
-  if [ -f "$OUT/$2" ]; then echo "  = $2"; return; fi
+compile() { # <src> <obj> — recompila si falta, o si src o su .h hermano son más nuevos
+  local src="$1" obj="$OUT/$2" dep="${1%.cpp}.h"
+  if [ -f "$obj" ] && [ "$obj" -nt "$src" ] && { [ ! -f "$dep" ] || [ "$obj" -nt "$dep" ]; }; then
+    echo "  = $2"; return
+  fi
   echo "  c++ $1"
-  g++ "${CXXFLAGS[@]}" -c "$1" -o "$OUT/$2"
+  g++ "${CXXFLAGS[@]}" -c "$1" -o "$obj"
 }
 
 compile tools/tuner_screenshot.cpp       tuner_screenshot.o
@@ -124,4 +129,6 @@ g++ "$OUT"/*.o -o "$OUT/tuner_screenshot" -pthread -no-pie \
 echo "== 4/4 Renderizando =="
 "$OUT/tuner_screenshot" intune "$OUT/tuner_afinado.png"
 "$OUT/tuner_screenshot" flat  "$OUT/tuner_desafinado.png"
-echo "Listo: $OUT/tuner_afinado.png y $OUT/tuner_desafinado.png"
+"$OUT/tuner_screenshot" wrong "$OUT/tuner_cuerda_erronea.png"
+"$OUT/tuner_screenshot" menu  "$OUT/tuner_menu_affinaciones.png"
+echo "Listo: $OUT/tuner_afinado.png, $OUT/tuner_desafinado.png, $OUT/tuner_cuerda_erronea.png y $OUT/tuner_menu_affinaciones.png"

@@ -249,6 +249,45 @@ int main ()
         results.push_back (testCase ("silencio -> sin senal", sil, -1, 0.f, false));
     }
 
+    // ---------------- Guia de afinacion (computeTuningGuide) ----------------
+    {
+        struct GCase { const char* name; float exact; int tuning; bool wantTarget;
+                       int wantString; int wantMidi; float wantOffset; int wantSemi; bool wantInTune; };
+        const GCase gcases[] = {
+            { "EADG: A1+5ct   -> 3a A1 (+5ct)",   33.05f, 0, true, 3, 33,   5.0f, 0, false },
+            { "EADG: E1 exacto -> 4a E1 (0ct)",     28.0f, 0, true, 4, 28,   0.0f, 0, true  },
+            { "EADG: F1 (sobra 1 tono) -> aflojar1",29.0f, 0, true, 4, 28, 100.0f, 1, false },
+            { "EADG: Eb1 (falta 1 tono) -> subir1", 27.0f, 0, true, 4, 28,-100.0f, 1, false },
+            { "EADG: G1 -> mas cerca de A1",        31.0f, 0, true, 3, 33,-200.0f, 2, false },
+            { "DropD: E1 -> bajar 2 a D1",          28.0f, 1, true, 4, 26, 200.0f, 2, false },
+            { "DropD: D1 exacto -> 4a D1",          26.0f, 1, true, 4, 26,   0.0f, 0, true  },
+            { "Si5a: B0 exacto -> 5a B0",           23.0f, 4, true, 5, 23,   0.0f, 0, true  },
+            { "Cromatico: sin objetivo",            30.7f, 5, false,0, 31, -30.0f, 0, false },
+        };
+        constexpr int kN = (int) (sizeof (gcases) / sizeof (gcases[0]));
+        int gfails = 0;
+        for (const auto& c : gcases)
+        {
+            const auto g = xvdsp::computeTuningGuide (c.exact, c.tuning);
+            const bool ok = g.hasTarget == c.wantTarget
+                         && (! c.wantTarget || (g.stringNumber == c.wantString
+                                              && g.targetMidi == c.wantMidi
+                                              && std::fabs (g.offsetCents - c.wantOffset) < 0.6f
+                                              && g.semitonesAway == c.wantSemi
+                                              && g.inTune == c.wantInTune));
+            if (! ok) ++gfails;
+            std::printf (" [%s] %-40s off=%+.0fct semi=%d%s\n", ok ? " OK " : "FAIL", c.name,
+                         g.offsetCents, g.semitonesAway,
+                         g.hasTarget ? (std::string (" str") + std::to_string (g.stringNumber)).c_str()
+                                     : " (crom)");
+        }
+        CaseResult gr;
+        gr.name = "guia de afinacion (" + std::to_string (kN - gfails) + "/" + std::to_string (kN) + ")";
+        gr.pass = (gfails == 0);
+        gr.detail = gr.pass ? "todas las rutas objetivo ok" : "guias incorrectas";
+        results.push_back (gr);
+    }
+
     // Resumen
     int fails = 0;
     std::printf ("\n================ XV Bass Tuner — Tests ================\n");

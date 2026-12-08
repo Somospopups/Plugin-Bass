@@ -104,6 +104,13 @@ public:
     void setTunerMuted (bool shouldMute) noexcept { tunerMuted.store (shouldMute, std::memory_order_relaxed); }
     bool isTunerMuted() const noexcept { return tunerMuted.load (std::memory_order_relaxed); }
 
+    // Afinacion elegida (indice en xvdsp::kTunings) — se persiste con el estado
+    int getTuningIndex() const noexcept { return tuningIndex.load (std::memory_order_relaxed); }
+    void setTuningIndex (int idx) noexcept
+    {
+        tuningIndex.store (juce::jlimit (0, xvdsp::kNumTunings - 1, idx), std::memory_order_relaxed);
+    }
+
     // Helpers directos para el módulo Digital Pitch Shifter
     bool  isPitchEnabled() const noexcept;
     int   getPitchSemitones() const noexcept;
@@ -163,6 +170,7 @@ private:
     xvdsp::XVBassTuner bassTuner;
     std::atomic<bool>  tunerActive { false };
     std::atomic<bool>  tunerMuted  { false };
+    std::atomic<int>   tuningIndex { 0 };
 
     std::vector<XVFactoryPreset> activeFactoryPresets;
     int activePresetsRevision = XVCloudConfig::kBuiltInPresetsRev;

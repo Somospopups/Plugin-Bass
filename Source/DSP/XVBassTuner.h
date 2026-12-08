@@ -20,6 +20,78 @@ struct TunerReading
     const char* stringHint = "Tocá una cuerda";
 };
 
+// Nombres de nota en notacion anglosajona y solfeo latino (do-re-mi)
+inline constexpr const char* kNoteNames[12] = {
+    "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"
+};
+inline constexpr const char* kNoteNamesEs[12] = {
+    "Do", "Do#", "Re", "Mib", "Mi", "Fa", "Fa#", "Sol", "Lab", "La", "Sib", "Si"
+};
+
+// Afinaciones predefinidas de bajo (cuerdas de grave a aguda)
+struct TuningPreset
+{
+    const char* name;       // etiqueta para la UI (UTF-8)
+    int numStrings;         //4 o5;0 = modo cromatico (sin objetivos)
+    int targetMidi[5];      // nota objetivo de cada cuerda
+};
+
+inline constexpr TuningPreset kTunings[] = {
+    { "Mi estándar", 4, { 28, 33, 38, 43, 0 } },   // E1 A1 D2 G2
+    { "Drop D",      4, { 26, 33, 38, 43, 0 } },   // D1 A1 D2 G2
+    { "Re estándar", 4, { 26, 31, 36, 41, 0 } },   // D1 G1 C2 F2
+    { "Drop C",      4, { 24, 31, 36, 41, 0 } },   // C1 G1 C2 F2
+    { "Si estándar", 5, { 23, 28, 33,38, 43 } },   // B0 E1 A1 D2 G2 (5 cuerdas)
+    { "Cromático",   0, { 0, 0, 0, 0, 0 } },
+};
+inline constexpr int kNumTunings = static_cast<int> (sizeof (kTunings) / sizeof (kTunings[0]));
+
+/**
+ * Guia de ajuste respecto de la afinacion elegida: a que cuerda objetivo
+ * se acerca mas la nota tocada y cuanto falta (en cents y semitonos).
+ * exactMidi = midiNote + rawCents/100 (nota exacta detectada).
+ */
+struct TuningGuide
+{
+    bool  hasTarget    = false;   // false en modo cromatico
+    int   stringNumber = 0;       //1..5 (1 = cuerda aguda)
+    int   targetMidi   = 0;
+    float offsetCents  = 0.0f;    // + = por encima del objetivo (aflojar)
+    int   semitonesAway = 0;      // semitonos hasta el objetivo (redondeado)
+    bool  inTune       = false;   // |offset| <=2.8 ct
+};
+
+inline TuningGuide computeTuningGuide (float exactMidi, int tuningIndex) noexcept
+{
+    TuningGuide g;
+    const int idx = std::clamp (tuningIndex, 0, kNumTunings - 1);
+    const auto& t = kTunings[idx];
+
+    int target = static_cast<int> (std::round (exactMidi)); // cromatico por defecto
+
+    if (t.numStrings > 0)
+    {
+        float bestDist =1.0e9f;
+        for (int i =0; i < t.numStrings; ++i)
+        {
+            const float d = std::fabs (static_cast<float> (t.targetMidi[i]) - exactMidi);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                target   = t.targetMidi[i];
+                g.stringNumber = t.numStrings - i;   // grave = numStrings ... aguda =1
+                g.hasTarget    = true;
+            }
+        }
+    }
+
+    g.targetMidi    = target;
+    g.offsetCents   = (exactMidi - static_cast<float> (target)) *100.0f;
+    g.semitonesAway = static_cast<int> (std::round (std::fabs (g.offsetCents) /100.0f));
+    g.inTune        = std::fabs (g.offsetCents) <=2.8f;
+    return g;
+}
+
 /**
  * Lock-free YIN Chromatic Bass Tuner (27 Hz - 520 Hz).
  * - Audio thread only pushes low-pass conditioned mono samples (2:1 decimated) into a ring buffer.
@@ -214,14 +286,6 @@ public:
             smoothedCents += 0.28f * (rawCents - smoothedCents);
             smoothedFreq  += 0.28f * (detectedHz - smoothedFreq);
         }
-
-        static constexpr const char* kNoteNames[12] = {
-            "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"
-        };
-        // Nombres en solfeo latino (do-re-mi), misma convencion de sostenidos/bemoles
-        static constexpr const char* kNoteNamesEs[12] = {
-            "Do", "Do#", "Re", "Mib", "Mi", "Fa", "Fa#", "Sol", "Lab", "La", "Sib", "Si"
-        };
 
         const int noteIdx = ((nearestMidi % 12) + 12) % 12;
         const int octave  = (nearestMidi / 12) - 1;
