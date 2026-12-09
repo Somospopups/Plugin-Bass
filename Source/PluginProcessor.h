@@ -1,5 +1,6 @@
 #pragma once
 #include <JuceHeader.h>
+#include <juce_dsp/juce_dsp.h>
 #include "DSP/XVBassDSP.h"
 #include "DSP/XVBassTuner.h"
 
@@ -151,6 +152,32 @@ public:
     void setUpdateDismissedVersion (const juce::String& v) { updateDismissedVersion = v; }
     void launchPluginUpdateAsync (std::function<void (const juce::String&)> onUiMessage = nullptr);
 
+    // Espectro FFT en vivo: bandas logarítmicas30 Hz..16 kHz, valor0..1
+    static constexpr int kSpecBands = 72;
+    float getSpecBand (int i) const noexcept
+    {
+        return (i >= 0 && i < kSpecBands)
+                   ? specBands[static_cast<size_t> (i)].load (std::memory_order_relaxed)
+                   : 0.0f;
+    }
+
+    // Modo Oído (entrenamiento con YIN): tono de referencia por la salida
+    void setEarTrainingTarget (int midiNote) noexcept;
+    void setEarTrainingActive (bool shouldPlay) noexcept;
+    bool isEarTrainingActive() const noexcept { return earActive.load (std::memory_order_relaxed); }
+
+    // Modelo de bajo del panel Bass (0 = Squier,1 = Sterling) — persiste con el estado
+    void setBassModel (int m) noexcept { bassModelStore.store (m == 1 ? 1 : 0, std::memory_order_relaxed); }
+    int  getBassModel() const noexcept { return bassModelStore.load (std::memory_order_relaxed); }
+
+    // Nivel1 del auto-update: instalador pre-descargado y verificado en TEMP
+    bool isUpdatePreloaded() const noexcept
+    {
+        return preloadedVersion == remotePluginVersion
+               && preloadedInstaller.existsAsFile()
+               && preloadedInstaller.getSize() > 50000;
+    }
+
     juce::AudioProcessorValueTreeState apvts;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
@@ -163,6 +190,8 @@ private:
 
     void loadCachedCloudManifestFromDisk();
     bool applyManifestJson (const juce::String& jsonText, bool saveToCache, int& outAddedOrUpdated);
+    void preloadUpdateAsync();          // baja el instalador en segundo plano (nivel1)
+    void computeSpecBands() noexcept;   // FFT de1024 puntos -> bandas log (hilo de audio)
 
     void saveUserPresetsToDisk() const;
     void applyPresetValues (float lvl, float drv, float lo, float mid, float hi, float pres, float blnd, int cab);
@@ -186,14 +215,42 @@ private:
     juce::String remoteWebDownloadUrlWin { XVCloudConfig::kReleasesPageUrl };
     juce::String remoteDirectPkgUrlMac;
     juce::String remoteDirectExeUrlWin;
+    juce::String remoteShaMac;          // sha256 del pkg si el manifiesto lo trae (opcional)
+    juce::String remoteShaWin;          // sha256 del exe si el manifiesto lo trae (opcional)
 
     std::shared_ptr<std::atomic<bool>> aliveFlag;
     std::unique_ptr<juce::Thread>      cloudSyncThread;
     std::unique_ptr<juce::Thread>      updateDownloadThread;
+    std::unique_ptr<juce::Thread>      preloadThread;      // pre-descarga (nivel1)
+    std::atomic<bool> updatePreloading { false };
+    juce::File    preloadedInstaller;
+    juce::String  preloadedVersion;
 
     std::vector<XVUserPreset> userPresets;
     juce::String defaultPresetName;
     int currentProgramIndex = 0;
+
+    // --- Espectro FFT en vivo (toma de la entrada, se computa cada1024 muestras)
+    juce::dsp::FFT specFFT { 10 };
+    std::array<float, 1024> specWindow {};
+    std::array<float, 1024> specTime  {};
+    std::array<juce::dsp::Complex<float>, 1024> specWork {};
+    std::array<juce::dsp::Complex<float>, 1024> specOut  {};
+    int specFill = 0;
+    std::array<std::atomic<float>, kSpecBands> specBands {};
+
+    // --- Modo Oído: tono de referencia (programado desde el hilo de audio)
+    std::atomic<int>  earMidi   { 69 };
+    std::atomic<bool> earActive { false };
+    std::atomic<juce::int64> earBurstEndMs  { 0 };
+    std::atomic<juce::int64> earNextBurstMs { 0 };
+    int    earPos        = 0;
+    int    earDurSamples = 0;
+    double earPhase      = 0.0;
+    double earInc        = 0.0;
+
+    // --- Modelo de bajo del panel Bass
+    std::atomic<int> bassModelStore { 0 };
 
     std::atomic<float>* levelParam      = nullptr;
     std::atomic<float>* driveParam      = nullptr;
