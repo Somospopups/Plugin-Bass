@@ -3,14 +3,14 @@ name: Build & Publish XV Bass Pedal (iPad iOS 12 .ipa + Mac .pkg + Windows .exe)
 on:
   push:
     branches: [ main, master ]
+    tags:
+      - 'v*'
     paths:
       - 'CMakeLists.txt'
       - 'Source/**'
       - 'Resources/**'
       - 'installer_ci_win64.nsi'
       - '.github/workflows/**'
-  tags:
-    - 'v*'
   workflow_dispatch:
 
 permissions:
