@@ -1,6 +1,16 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+// Carga las fotos reales de los bajos del dueño (Assets generados por
+// juce_add_binary_data desde Resources/bass_*.png).
+void XVNeckCard::loadBassImages()
+{
+    bassImg[0] = juce::ImageCache::getFromMemory (BinaryData::bass_squier_png,
+                                                  BinaryData::bass_squier_pngSize);
+    bassImg[1] = juce::ImageCache::getFromMemory (BinaryData::bass_sterling_png,
+                                                  BinaryData::bass_sterling_pngSize);
+}
+
 XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
@@ -90,7 +100,9 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
     if (audioProcessor.isTunerActive())
         tunerCard->setVisible (true);
 
-    neckCard = std::make_unique<XVNeckCard> (audioProcessor, [this] { toggleNeckCard(); });
+    neckCard = std::make_unique<XVNeckCard> (audioProcessor,
+                                              [this] { toggleNeckCard(); },
+                                              [this] (const juce::String& m) { showHudMessage (m); });
     addChildComponent (*neckCard);
 
     pitchCard = std::make_unique<XVApplePitchCard> (
@@ -420,6 +432,23 @@ void XVBassPedalAudioProcessorEditor::timerCallback()
         needsRepaint = true;
     }
 
+    // Espectro FFT en vivo: repinta sólo la franja cuando cambian las bandas
+    if (fftStripRect.getWidth() > 10.0f)
+    {
+        float sum = 0.0f;
+        for (int i = 0; i < XVBassPedalAudioProcessor::kSpecBands; ++i)
+            sum += audioProcessor.getSpecBand (i);
+        if (std::abs (sum - lastSpecSum) > 0.0015f)
+        {
+            lastSpecSum = sum;
+            repaint (fftStripRect.toNearestInt());
+        }
+    }
+
+    // El modo Oído se desarma solo cuando la tarjeta se cierra
+    if (! neckVisible && audioProcessor.isEarTrainingActive())
+        audioProcessor.setEarTrainingActive (false);
+
     if (hudHoldFrames > 0)
     {
         --hudHoldFrames;
@@ -661,7 +690,7 @@ void XVBassPedalAudioProcessorEditor::paint (juce::Graphics& g)
                                         pTxtW + 8.0f, pitchPillRect.getHeight()),
                 juce::Justification::centredLeft, false);
 
-    // Píldora: "Mástil" (diapasón en pantalla)
+    // Píldora: "Bass" (panel con tu bajo)
     const bool neckOpen = (neckCard != nullptr && neckCard->isVisible());
     g.setColour (neckOpen ? juce::Colour (0xf2132028)
                           : juce::Colour (hoverNeckPill ? 0xe825252b : 0xdc18181d));
@@ -670,13 +699,13 @@ void XVBassPedalAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (neckPillRect, pillRadius, 1.0f);
 
     g.setFont (boldFont);
-    const float nTxtW  = measureXvStringWidth (boldFont, "Mástil");
+    const float nTxtW  = measureXvStringWidth (boldFont, "Bass");
     const float nUnitW = dotR * 2.0f + dotGap + nTxtW;
     const float nStart = neckPillRect.getCentreX() - nUnitW * 0.5f;
     g.setColour (neckOpen ? juce::Colour (0xff64d2ff) : juce::Colour (0xffa1a1aa));
     g.fillEllipse (nStart, neckPillRect.getCentreY() - dotR, dotR * 2.0f, dotR * 2.0f);
     g.setColour (juce::Colour (0xfff5f5f7));
-    g.drawText ("Mástil",
+    g.drawText ("Bass",
                 juce::Rectangle<float> (nStart + dotR * 2.0f + dotGap - 2.0f, neckPillRect.getY(),
                                         nTxtW + 8.0f, neckPillRect.getHeight()),
                 juce::Justification::centredLeft, false);
@@ -803,6 +832,39 @@ void XVBassPedalAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawText (uTxt, updateBadgeRect, juce::Justification::centred, true);
     }
 
+    // --- Espectro FFT en vivo (franja inferior, siempre visible)
+    if (fftStripRect.getWidth() > 10.0f)
+    {
+        g.setColour (juce::Colour (0xd916161a));
+        g.fillRoundedRectangle (fftStripRect, 6.0f * sy);
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.drawRoundedRectangle (fftStripRect, 6.0f * sy, 1.0f);
+
+        const int   nb    = XVBassPedalAudioProcessor::kSpecBands;
+        const float inner = fftStripRect.getWidth() - 8.0f * sy;
+        const float bw    = inner / static_cast<float> (nb);
+        const float base  = fftStripRect.getBottom() - 4.0f * sy;
+        const float maxH  = fftStripRect.getHeight() - 9.0f * sy;
+
+        for (int i = 0; i < nb; ++i)
+        {
+            const float v = juce::jlimit (0.0f, 1.0f, audioProcessor.getSpecBand (i));
+            if (v <= 0.004f)
+                continue;
+            const float bh = juce::jmax (1.5f, v * maxH);
+            const float x  = fftStripRect.getX() + 4.0f * sy + static_cast<float> (i) * bw;
+
+            juce::Colour c = (v < 0.55f)
+                ? juce::Colour (0xff64d2ff).withAlpha (0.35f + 0.65f * (v / 0.55f))
+                : juce::Colour (0xff8b5cf6).withAlpha (0.55f + 0.45f * ((v - 0.55f) / 0.45f));
+            if (v > 0.85f)
+                c = juce::Colour (0xffff9f0a);
+
+            g.setColour (c);
+            g.fillRoundedRectangle (x, base - bh, juce::jmax (1.5f, bw - 1.2f * sy), bh, 1.2f * sy);
+        }
+    }
+
     // --- Cápsula HUD efímera estilo iOS abajo al mover perillas ---
     if (hudAlpha > 0.01f && hudText.isNotEmpty())
     {
@@ -885,6 +947,14 @@ void XVBassPedalAudioProcessorEditor::resized()
     updateBadgeRect = { w - 224.0f * s - 12.0f,
                         h -  52.0f * s - 10.0f,
                         204.0f * s, 38.0f * s };
+
+    // Franja del espectro FFT: borde inferior del chasis, a la izquierda del badge
+    {
+        const float stripX = ox + 60.0f * s;
+        const float stripR = juce::jmin (ox + 1300.0f * s, updateBadgeRect.getX() - 16.0f * s);
+        fftStripRect = { stripX, oy + (kRefHeight - 48.0f) * s,
+                         juce::jmax (120.0f * s, stripR - stripX), 32.0f * s };
+    }
 
     // Tarjetas flotantes desplegadas justo debajo de la barra superior con margen pequeño (12 ref)
     const int cardTopY = juce::roundToInt (oy + 77.0f * s);

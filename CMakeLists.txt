@@ -132,6 +132,8 @@ juce_add_binary_data(XVBassPedalAssets
         Resources/cab_switch_2_clean.png
         Resources/footswitch_0_up.png
         Resources/footswitch_1_down.png
+        Resources/bass_squier.png
+        Resources/bass_sterling.png
 )
 
 target_compile_definitions(XVBassPedal

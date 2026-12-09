@@ -5,6 +5,7 @@
 // Compilar:  g++ -O2 -std=c++17 -Wall -Wextra -o neck_test tools/neck_test.cpp
 // Ejecutar:  ./neck_test
 #include "../Source/DSP/XVNeck.h"
+#include "../Source/DSP/XVPhotoNeck.h"
 
 #include <cstdio>
 
@@ -115,6 +116,68 @@ int main()
            "cromatica muestra Mi estandar");
     check (effectiveTuning (-1).numStrings == 4, "indice invalido cae en Mi estandar");
     check (effectiveTuning (4).numStrings == 5, "Si estandar conserva5 cuerdas");
+
+    std::printf("-- foto del bajo (panel Bass) --\n");
+
+    for (const auto* g : { &kPhotoNeckSquier, &kPhotoNeckSterling })
+    {
+        const bool isSquier = (g == &kPhotoNeckSquier);
+        const char* who = isSquier ? "Squier" : "Sterling";
+
+        char buf[96];
+        auto named = [&] (const char* what)
+        {
+            std::snprintf (buf, sizeof (buf), "%s: %s", who, what);
+            return buf;
+        };
+
+        check (g->nutFrac > 0.70f && g->nutFrac < 0.95f, named ("nut en el tercio derecho"));
+        check (g->scaleFrac > 0.60f && g->scaleFrac < 0.90f, named ("escala coherente con la foto"));
+        check (std::fabs (photoWireFrac (*g, 12) - (g->nutFrac - g->scaleFrac * 0.5f)) < 1.0e-5f,
+               named ("f12 = nut - escala/2"));
+
+        bool dec = true;
+        float prev = 2.0f;
+        for (int f = 1; f <= 20; ++f)
+        {
+            const float w = photoWireFrac (*g, f);
+            if (w >= prev) dec = false;
+            prev = w;
+        }
+        check (dec, named ("alambres decrecientes hacia el cuerpo"));
+
+        bool between = true;
+        for (int f = 1; f <= 17; ++f)
+        {
+            const float c = photoFretCenterFrac (*g, f);
+            if (! (photoWireFrac (*g, f) < c && c < photoWireFrac (*g, f - 1)))
+                between = false;
+        }
+        check (between, named ("centro de espacio entre alambres"));
+        check (photoFretCenterFrac (*g, 0) == g->nutFrac, named ("traste0 sobre el nut"));
+
+        bool spacesDec = true;
+        for (int f = 2; f <= 15; ++f)
+        {
+            const float a = photoWireFrac (*g, f - 1) - photoWireFrac (*g, f);
+            const float b = photoWireFrac (*g, f) - photoWireFrac (*g, f + 1);
+            if (! (a > b)) spacesDec = false;
+        }
+        check (spacesDec, named ("espacios de traste decrecientes"));
+
+        bool asc = true;
+        float py = 0.0f;
+        for (int s = 0; s < 4; ++s)
+        {
+            const float y = photoStringFrac (*g, s);
+            if (y <= py || y <= 0.0f || y >= 1.0f) asc = false;
+            py = y;
+        }
+        check (asc, named ("cuerdas1..4 ascendentes dentro de la foto"));
+        check (photoStringFrac (*g, -3) == g->stringFrac[0]
+               && photoStringFrac (*g, 99) == g->stringFrac[3],
+               named ("indices de cuerda recortados al rango"));
+    }
 
     std::printf("------------------------------------------------\n");
     std::printf(" %d/%d tests OK\n", g_ok, g_total);

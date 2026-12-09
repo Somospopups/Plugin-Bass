@@ -18,6 +18,10 @@ namespace BinaryData
     extern const int   footswitch_0_up_pngSize;
     extern const char* footswitch_1_down_png;
     extern const int   footswitch_1_down_pngSize;
+    extern const char* bass_squier_png;
+    extern const int   bass_squier_pngSize;
+    extern const char* bass_sterling_png;
+    extern const int   bass_sterling_pngSize;
 
     const char* getNamedResource (const char* resourceNameUTF8, int& dataSizeInBytes);
     int  getNamedResourceListSize();

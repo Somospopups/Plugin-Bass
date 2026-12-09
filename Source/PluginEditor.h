@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "DSP/XVProfileExporter.h"
 #include "DSP/XVNeck.h"
+#include "DSP/XVPhotoNeck.h"
 
 inline juce::Font makeXvFont (float height, int styleFlags = juce::Font::plain)
 {
@@ -1698,26 +1699,44 @@ private:
 //==============================================================================
 
 // ---------------------------------------------------------------------------
-// Tarjeta "Mástil": diapasón de la afinación activa. Marca en ámbar los
-// unísonos de la nota detectada y en celeste sus octavas; sugiere escalas
-// desde esa nota (click en el chip para resaltarla, de nuevo para quitar).
+// Tarjeta "Bass": panel con el bajo real del dueño (Squier o Sterling — sus
+// cuerdas de la foto, intactas del puente a cada clavija) usado como diapasón.
+// Unísonos (ámbar), octavas (celeste) y escalas se dibujan sobre la foto con
+// la geometría calibrada de XVPhotoNeck.h. Trae selector A/B, metrónomo con
+// tap-tempo, Pitch para ensayar (tip "Pitch -1 st") y modo Oído (YIN): suena
+// un tono de referencia y tenés que tocarlo.
 // ---------------------------------------------------------------------------
 class XVNeckCard final : public juce::Component
 {
 public:
-    XVNeckCard (XVBassPedalAudioProcessor& proc, std::function<void()> onCloseCallback)
-        : processor (proc), onClose (std::move (onCloseCallback))
+    XVNeckCard (XVBassPedalAudioProcessor& proc,
+                std::function<void()> onCloseCallback,
+                std::function<void (const juce::String&)> hudCallback)
+        : processor (proc), onClose (std::move (onCloseCallback)), onHud (std::move (hudCallback))
     {
         setMouseCursor (juce::MouseCursor::NormalCursor);
+        activeBass = juce::jlimit (0, 1, processor.getBassModel());
+        loadBassImages();
     }
+
+    // Definida en PluginEditor.cpp (carga los PNG desde BinaryData).
+    void loadBassImages();
 
     void updateReading (const xvdsp::TunerReading& r) noexcept
     {
+        if (oidoActive)
+            processor.setEarTrainingActive (true);   // re-armar el tono mientras la tarjeta esté abierta
+
         if (! r.hasSignal)
             return;
+
         lastMidi   = r.midiNote;
         rootPc     = xvdsp::pitchClassOf (r.midiNote);
         hasAnyNote = true;
+
+        if (oidoActive)
+            judgeOido (r);
+
         repaint();
     }
 
@@ -1738,107 +1757,117 @@ public:
         g.setColour (juce::Colours::white.withAlpha (0.16f));
         g.drawRoundedRectangle (card, 20.0f * sc, 1.0f);
 
-        // --- Fila de título + leyenda + cerrar
+        // --- Fila de título + leyenda/estado Oído + botón Oído + cerrar
         const float topY = card.getY() + 11.0f * sc;
         closeRect = { card.getRight() - 33.0f * sc, topY, 21.0f * sc, 21.0f * sc };
+        oidoRect  = { closeRect.getX() - 56.0f * sc, topY, 48.0f * sc, 21.0f * sc };
 
         g.setColour (juce::Colour (0xffebebf0));
         g.setFont (makeXvFont (13.0f * sc, juce::Font::bold));
-        g.drawText ("Mástil",
-                    juce::Rectangle<float> (card.getX() + 14.0f * sc, topY, 66.0f * sc, 21.0f * sc),
+        g.drawText ("Bass",
+                    juce::Rectangle<float> (card.getX() + 14.0f * sc, topY, 52.0f * sc, 21.0f * sc),
                     juce::Justification::centredLeft, false);
 
-        g.setColour (juce::Colour (0xffa1a1aa));
-        g.setFont (makeXvFont (10.4f * sc, juce::Font::plain));
-        g.drawText ("Ámbar: misma nota en otra cuerda · Celeste: otras octavas",
-                    juce::Rectangle<float> (card.getX() + 80.0f * sc, topY, closeRect.getX() - card.getX() - 88.0f * sc, 21.0f * sc),
-                    juce::Justification::centred, false);
+        const juce::Rectangle<float> legendRect (card.getX() + 70.0f * sc, topY,
+                                                 oidoRect.getX() - card.getX() - 76.0f * sc, 21.0f * sc);
+        if (oidoActive && oidoMsg.isNotEmpty())
+        {
+            const juce::Colour msgCol = oidoMsgKind ==1 ? juce::Colour (0xff4ade80)
+                                       : oidoMsgKind ==2 ? juce::Colour (0xfff87171)
+                                                         : juce::Colour (0xffebebf0);
+            g.setColour (msgCol);
+            g.setFont (makeXvFont (11.2f * sc, juce::Font::bold));
+            g.drawText (oidoMsg, legendRect, juce::Justification::centred, false);
+        }
+        else
+        {
+            g.setColour (juce::Colour (0xffa1a1aa));
+            g.setFont (makeXvFont (10.4f * sc, juce::Font::plain));
+            g.drawText ("Ámbar: misma nota en otra cuerda · Celeste: otras octavas",
+                        legendRect, juce::Justification::centred, false);
+        }
 
+        // Botón Oído
+        {
+            const bool hov = hoveredOido;
+            g.setColour (oidoActive ? juce::Colour (0xff8b5cf6).withAlpha (0.45f)
+                                    : juce::Colours::white.withAlpha (hov ? 0.14f : 0.09f));
+            g.fillRoundedRectangle (oidoRect, 10.5f * sc);
+            g.setColour (oidoActive ? juce::Colour (0xff8b5cf6).withAlpha (0.95f)
+                                    : juce::Colours::white.withAlpha (0.16f));
+            g.drawRoundedRectangle (oidoRect, 10.5f * sc, 1.0f * sc);
+            g.setFont (makeXvFont (10.4f * sc, juce::Font::bold));
+            g.setColour (juce::Colour (0xffebebf0));
+            g.drawText ("Oído", oidoRect, juce::Justification::centred, false);
+        }
+
+        // Cerrar
         g.setColour (juce::Colours::white.withAlpha (0.11f));
         g.fillEllipse (closeRect);
         XVVectorIcons::drawCloseX (g, closeRect.getCentre(), 3.6f * sc, 1.5f * sc,
                                    juce::Colour (0xffd4d4d8));
 
-        // --- Diapasón
+        // --- Foto del bajo (diapasón real con sus cuerdas)
+        const auto& geom = (activeBass == 0) ? xvdsp::kPhotoNeckSquier : xvdsp::kPhotoNeckSterling;
+        const auto& img  = bassImg[activeBass];
         const auto& tuning = xvdsp::effectiveTuning (processor.getTuningIndex());
-        const int numStrings = tuning.numStrings;
+        const int numStrings = juce::jmin (tuning.numStrings, 4);   // la foto es de4 cuerdas
 
         const float labelW = 44.0f * sc;
-        const float neckX  = card.getX() + 14.0f * sc + labelW;
-        const float plankR = card.getRight() - 14.0f * sc;
-        const float fretW  = (plankR - neckX) / (xvdsp::kNeckMaxFret + 0.5f);
-        const float neckY  = topY + 30.0f * sc;
-        const float neckH  = 175.0f * sc;
-        const float rowH   = neckH / static_cast<float> (numStrings);
+        const float boxX   = card.getX() + 14.0f * sc + labelW;
+        const float boxR   = card.getRight() - 14.0f * sc;
+        const float boxY   = topY + 29.0f * sc;
+        const float boxH   = 170.0f * sc;
 
-        const juce::Rectangle<float> plank (neckX - 2.0f * sc, neckY,
-                                            (xvdsp::kNeckMaxFret + 0.5f) * fretW + 4.0f * sc,
-                                            neckH);
-        g.setColour (juce::Colour (0xff2b231b));
-        g.fillRoundedRectangle (plank, 4.0f * sc);
-        g.setColour (juce::Colours::white.withAlpha (0.10f));
-        g.drawRoundedRectangle (plank, 4.0f * sc, 1.0f);
-
-        // Trastes
-        g.setColour (juce::Colour (0xffb9b9c0).withAlpha (0.75f));
-        for (int f = 1; f <= xvdsp::kNeckMaxFret; ++f)
+        float imgX = boxX, imgY = boxY, dispW = boxR - boxX, dispH = boxH;
+        if (img.isValid())
         {
-            const float x = neckX + f * fretW;
-            g.fillRect (x - 0.8f * sc, neckY + 1.0f * sc, 1.6f * sc, neckH - 2.0f * sc);
+            const float sImg = juce::jmin ((boxR - boxX) / static_cast<float> (img.getWidth()),
+                                           boxH / static_cast<float> (img.getHeight()));
+            dispW = static_cast<float> (img.getWidth())  * sImg;
+            dispH = static_cast<float> (img.getHeight()) * sImg;
+            imgX  = boxX + ((boxR - boxX) - dispW) * 0.5f;
+            imgY  = boxY + (boxH - dispH) * 0.5f;
+            g.drawImage (img, juce::Rectangle<float> (imgX, imgY, dispW, dispH));
+            g.setColour (juce::Colours::white.withAlpha (0.10f));
+            g.drawRect (imgX, imgY, dispW, dispH, 1.0f * sc);
+        }
+        else
+        {
+            g.setColour (juce::Colour (0xff2b231b));
+            g.fillRoundedRectangle (boxX, boxY, boxR - boxX, boxH, 4.0f * sc);
         }
 
-        // Baje (traste0)
-        g.setColour (juce::Colour (0xffe8e0d0));
-        g.fillRect (neckX - 2.4f * sc, neckY - 1.0f * sc, 4.4f * sc, neckH + 2.0f * sc);
-
-        // Puntos de posición
-        g.setColour (juce::Colours::white.withAlpha (0.20f));
-        auto inlay = [&] (int fret, float yFrac)
-        {
-            const float x = neckX + (fret - 0.5f) * fretW;
-            const float r = 4.2f * sc;
-            g.fillEllipse (x - r, neckY + neckH * yFrac - r, r * 2.0f, r * 2.0f);
-        };
-        for (int f : { 3, 5, 7, 9, 15, 17, 19 })
-            inlay (f, 0.5f);
-        inlay (12, 0.30f);
-        inlay (12, 0.70f);
-
-        // Cuerdas + notas al aire
-        const float thick[6] = { 4.0f, 3.4f, 2.9f, 2.4f, 1.9f, 1.5f };
+        // Etiquetas de nota al aire (a la izquierda, sobre cada cuerda de la foto)
+        g.setColour (juce::Colour (0xffa1a1aa));
+        g.setFont (makeXvFont (10.6f * sc, juce::Font::bold));
         for (int s = 0; s < numStrings; ++s)
         {
-            const float y = neckY + (s + 0.5f) * rowH;
-            g.setColour (juce::Colour (0xffd8d8dc).withAlpha (0.88f));
-            g.fillRect (neckX - 12.0f * sc, y - thick[s] * 0.5f * sc,
-                        plank.getRight() - neckX + 12.0f * sc, thick[s] * sc);
-
-            g.setColour (juce::Colour (0xffa1a1aa));
-            g.setFont (makeXvFont (10.6f * sc, juce::Font::bold));
+            const float y = imgY + xvdsp::photoStringFrac (geom, s) * dispH;
             g.drawText (juce::String::fromUTF8 (
                             xvdsp::kNoteNamesEs[xvdsp::pitchClassOf (tuning.targetMidi[s])]),
-                        juce::Rectangle<float> (card.getX() + 8.0f * sc, y - 8.0f * sc, labelW - 12.0f * sc, 16.0f * sc),
+                        juce::Rectangle<float> (card.getX() + 8.0f * sc, y - 8.0f * sc,
+                                                labelW - 12.0f * sc, 16.0f * sc),
                         juce::Justification::centred, false);
         }
 
-        // Números de traste
-        g.setColour (juce::Colour (0xff8a8a90));
-        g.setFont (makeXvFont (9.6f * sc, juce::Font::plain));
-        for (int f : { 1, 3, 5, 7, 9, 12, 15, 17, 19 })
+        // --- Marcas de la nota detectada (encima de la foto)
+        if (hasAnyNote && img.isValid())
         {
-            const float x = neckX + (f - 0.5f) * fretW;
-            g.drawText (juce::String (f),
-                        juce::Rectangle<float> (x - 12.0f * sc, plank.getBottom() + 2.0f * sc, 24.0f * sc, 13.0f * sc),
-                        juce::Justification::centred, false);
-        }
-
-        // --- Marcas de la nota detectada
-        if (hasAnyNote)
-        {
-            auto posOf = [&] (int fret) -> float
+            auto posX = [&] (int fret) -> float
             {
-                return fret == 0 ? neckX - 8.0f * sc : neckX + (fret - 0.5f) * fretW;
+                return imgX + xvdsp::photoFretCenterFrac (geom, fret) * dispW;
             };
+            auto stringY = [&] (int s) -> float
+            {
+                return imgY + xvdsp::photoStringFrac (geom, s) * dispH;
+            };
+            const float spacing = (xvdsp::photoStringFrac (geom, 3) - xvdsp::photoStringFrac (geom, 0))
+                                  * dispH / 3.0f;
+            const float rScale = juce::jmax (1.6f * sc, 0.46f * spacing);
+            const float rOct   = juce::jmax (1.9f * sc, 0.57f * spacing);
+            const float rRoot  = juce::jmax (2.1f * sc, 0.65f * spacing);
+            const float rUni   = juce::jmax (2.3f * sc, 0.68f * spacing);
 
             // Escala activa (detrás)
             if (activeScale >= 0 && activeScale < xvdsp::kNumNeckScales)
@@ -1846,16 +1875,16 @@ public:
                 const auto& sd = xvdsp::kNeckScales[activeScale];
                 for (int s = 0; s < numStrings; ++s)
                 {
-                    const float y = neckY + (s + 0.5f) * rowH;
+                    const float y = stringY (s);
                     for (int f = 0; f <= xvdsp::kNeckMaxFret; ++f)
                     {
                         const int midi = tuning.targetMidi[s] + f;
                         if (! xvdsp::inScale (midi, rootPc, sd))
                             continue;
                         const bool isRoot = xvdsp::pitchClassOf (midi) == rootPc;
-                        const float r = (isRoot ? 6.4f : 4.6f) * sc;
-                        const float x = posOf (f);
-                        g.setColour (juce::Colour (0xff8b5cf6).withAlpha (isRoot ? 0.72f : 0.30f));
+                        const float r = isRoot ? rRoot : rScale;
+                        const float x = posX (f);
+                        g.setColour (juce::Colour (0xff8b5cf6).withAlpha (isRoot ? 0.72f : 0.32f));
                         g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
                         if (isRoot)
                         {
@@ -1871,13 +1900,14 @@ public:
             for (int i = 0; i < oct.count; ++i)
             {
                 const auto& m = oct.marks[static_cast<size_t> (i)];
-                const float x = posOf (m.fret);
-                const float y = neckY + (m.string + 0.5f) * rowH;
-                const float r = 6.0f * sc;
+                if (m.string >= numStrings)
+                    continue;
+                const float x = posX (m.fret);
+                const float y = stringY (m.string);
                 g.setColour (juce::Colour (0xff64d2ff).withAlpha (0.85f));
-                g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
+                g.fillEllipse (x - rOct, y - rOct, rOct * 2.0f, rOct * 2.0f);
                 g.setColour (juce::Colours::black.withAlpha (0.35f));
-                g.drawEllipse (x - r, y - r, r * 2.0f, r * 2.0f, 1.2f * sc);
+                g.drawEllipse (x - rOct, y - rOct, rOct * 2.0f, rOct * 2.0f, 1.2f * sc);
             }
 
             // Unísonos (ámbar) encima
@@ -1885,14 +1915,114 @@ public:
             for (int i = 0; i < uni.count; ++i)
             {
                 const auto& m = uni.marks[static_cast<size_t> (i)];
-                const float x = posOf (m.fret);
-                const float y = neckY + (m.string + 0.5f) * rowH;
-                const float r = 7.2f * sc;
+                if (m.string >= numStrings)
+                    continue;
+                const float x = posX (m.fret);
+                const float y = stringY (m.string);
                 g.setColour (juce::Colour (0xffff9f0a));
-                g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
+                g.fillEllipse (x - rUni, y - rUni, rUni * 2.0f, rUni * 2.0f);
                 g.setColour (juce::Colours::white.withAlpha (0.55f));
-                g.drawEllipse (x - r, y - r, r * 2.0f, r * 2.0f, 1.4f * sc);
+                g.drawEllipse (x - rUni, y - rUni, rUni * 2.0f, rUni * 2.0f, 1.4f * sc);
             }
+        }
+
+        // --- Fila de controles: A/B · metrónomo tap-tempo · Pitch (ensayo)
+        const float ctrlY = boxY + boxH + 6.0f * sc;
+        const float ctrlH = 24.0f * sc;
+
+        // Selector A/B de bajo
+        {
+            const char* abNames[2] = { "Squier", "Sterling" };
+            float abX = card.getX() + 14.0f * sc;
+            for (int i = 0; i < 2; ++i)
+            {
+                auto tf = makeXvFont (10.2f * sc, juce::Font::bold);
+                const float cw = measureXvStringWidth (tf, abNames[i]) + 16.0f * sc;
+                abRect[static_cast<size_t> (i)] = { abX, ctrlY, cw, ctrlH };
+                const bool on = (activeBass == i);
+                const bool hov = (hoveredAb == i);
+                g.setColour (on ? juce::Colour (0xff64d2ff).withAlpha (0.30f)
+                                : juce::Colours::white.withAlpha (hov ? 0.14f : 0.08f));
+                g.fillRoundedRectangle (abRect[static_cast<size_t> (i)], ctrlH * 0.5f);
+                g.setColour (on ? juce::Colour (0xff64d2ff).withAlpha (0.90f)
+                                : juce::Colours::white.withAlpha (0.16f));
+                g.drawRoundedRectangle (abRect[static_cast<size_t> (i)], ctrlH * 0.5f, 1.0f * sc);
+                g.setFont (tf);
+                g.setColour (juce::Colour (0xffebebf0));
+                g.drawText (abNames[i], abRect[static_cast<size_t> (i)],
+                            juce::Justification::centred, false);
+                abX += cw + 5.0f * sc;
+            }
+        }
+
+        // Metrónomo con tap-tempo (4 toques -> BPM)
+        {
+            auto tf = makeXvFont (10.6f * sc, juce::Font::bold);
+            const juce::String txt = "♩ = " + juce::String (bpm) + "  tap";
+            const float cw = measureXvStringWidth (tf, txt) + 34.0f * sc;
+            metroRect = { (card.getX() + card.getWidth() * 0.5f) - cw * 0.5f, ctrlY, cw, ctrlH };
+            g.setColour (juce::Colours::white.withAlpha (hoveredMetro ? 0.14f : 0.08f));
+            g.fillRoundedRectangle (metroRect, ctrlH * 0.5f);
+            g.setColour (juce::Colours::white.withAlpha (0.16f));
+            g.drawRoundedRectangle (metroRect, ctrlH * 0.5f, 1.0f * sc);
+
+            const double beatMs = 60000.0 / static_cast<double> (juce::jmax (20, bpm));
+            const auto phase = static_cast<double> (juce::Time::getMillisecondCounter()
+                                                    % static_cast<juce::uint32> (beatMs));
+            const bool lit = phase < juce::jmin (120.0, beatMs * 0.20);
+            g.setColour (lit ? juce::Colour (0xff64d2ff)
+                             : juce::Colour (0xff64d2ff).withAlpha (0.28f));
+            g.fillEllipse (metroRect.getX() + 9.0f * sc, metroRect.getCentreY() - 3.2f * sc,
+                           6.4f * sc, 6.4f * sc);
+            g.setFont (tf);
+            g.setColour (juce::Colour (0xffebebf0));
+            g.drawText (txt, metroRect.reduced (18.0f * sc, 0.0f),
+                        juce::Justification::centred, false);
+        }
+
+        // Pitch para ensayar (aplica el transposición y muestra el tip)
+        {
+            const int semi   = processor.getPitchSemitones();
+            const bool pOn   = processor.isPitchEnabled();
+            auto tfL = makeXvFont (10.2f * sc, juce::Font::bold);
+            const juce::String val = pOn ? (juce::String (semi > 0 ? "+" : "") + juce::String (semi) + " st")
+                                         : juce::String ("off");
+            const float lblW = measureXvStringWidth (tfL, "Pitch") + 6.0f * sc;
+            const float btnW = 22.0f * sc;
+            const float valW = 56.0f * sc;
+            const float gap  = 4.0f * sc;
+            const float total = lblW + gap + btnW + gap + valW + gap + btnW;
+            float px = card.getRight() - 14.0f * sc - total;
+
+            g.setFont (tfL);
+            g.setColour (pOn ? juce::Colour (0xffc7d2fe) : juce::Colour (0xffa1a1aa));
+            g.drawText ("Pitch", juce::Rectangle<float> (px, ctrlY, lblW, ctrlH),
+                        juce::Justification::centredLeft, false);
+            px += lblW + gap;
+
+            pitchDecRect = { px, ctrlY, btnW, ctrlH };  px += btnW + gap;
+            pitchValRect = { px, ctrlY, valW, ctrlH };  px += valW + gap;
+            pitchIncRect = { px, ctrlY, btnW, ctrlH };
+
+            for (const auto* br : { &pitchDecRect, &pitchIncRect })
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.08f));
+                g.fillRoundedRectangle (*br, ctrlH * 0.5f);
+                g.setColour (juce::Colours::white.withAlpha (0.16f));
+                g.drawRoundedRectangle (*br, ctrlH * 0.5f, 1.0f * sc);
+                g.setFont (makeXvFont (12.0f * sc, juce::Font::bold));
+                g.setColour (juce::Colour (0xffebebf0));
+                g.drawText (br == &pitchDecRect ? "−" : "+", *br, juce::Justification::centred, false);
+            }
+            g.setColour (pOn ? juce::Colour (0xff64d2ff).withAlpha (0.20f)
+                             : juce::Colours::white.withAlpha (0.06f));
+            g.fillRoundedRectangle (pitchValRect, ctrlH * 0.5f);
+            g.setColour (pOn ? juce::Colour (0xff64d2ff).withAlpha (0.80f)
+                             : juce::Colours::white.withAlpha (0.16f));
+            g.drawRoundedRectangle (pitchValRect, ctrlH * 0.5f, 1.0f * sc);
+            g.setFont (makeXvFont (10.4f * sc, juce::Font::bold));
+            g.setColour (juce::Colour (0xffebebf0));
+            g.drawText (val, pitchValRect, juce::Justification::centred, false);
         }
 
         // --- Chips de escalas sugeridas desde la nota detectada
@@ -1955,12 +2085,85 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto pt = e.position;
+
         if (closeRect.contains (pt))
         {
+            processor.setEarTrainingActive (false);
             if (onClose)
                 onClose();
             return;
         }
+
+        // Modo Oído: tono de referencia + hay que tocarlo (YIN decide)
+        if (oidoRect.contains (pt))
+        {
+            oidoActive = ! oidoActive;
+            if (oidoActive)
+            {
+                oidoHits = oidoRounds = 0;
+                processor.setEarTrainingActive (true);
+                pickOidoTarget();
+            }
+            else
+            {
+                processor.setEarTrainingActive (false);
+                oidoMsg = {};
+                oidoMsgKind = 0;
+            }
+            repaint();
+            return;
+        }
+
+        // Selector A/B del bajo
+        for (int i = 0; i < 2; ++i)
+        {
+            if (abRect[static_cast<size_t> (i)].contains (pt))
+            {
+                if (activeBass != i)
+                {
+                    activeBass = i;
+                    processor.setBassModel (i);
+                }
+                repaint();
+                return;
+            }
+        }
+
+        // Metrónomo: tap-tempo
+        if (metroRect.contains (pt))
+        {
+            tapTempo();
+            repaint();
+            return;
+        }
+
+        // Pitch: − / + aplican la transposición (tip "Pitch -1 st")
+        if (pitchDecRect.contains (pt) || pitchIncRect.contains (pt))
+        {
+            int semi = processor.getPitchSemitones() + (pitchIncRect.contains (pt) ? 1 : -1);
+            semi = juce::jlimit (-12, 12, semi);
+            processor.setPitchSemitones (semi);
+            processor.setPitchEnabled (true);
+            if (onHud)
+                onHud (semi == 0 ? juce::String ("Pitch On (0 st)")
+                                 : juce::String ("Pitch ") + (semi > 0 ? "+" : "")
+                                       + juce::String (semi) + " st");
+            repaint();
+            return;
+        }
+
+        // Clic en el valor de Pitch: prende/apaga el módulo
+        if (pitchValRect.contains (pt))
+        {
+            const bool next = ! processor.isPitchEnabled();
+            processor.setPitchEnabled (next);
+            if (onHud)
+                onHud (next ? juce::String ("Pitch On (") + juce::String (processor.getPitchSemitones()) + " st)"
+                            : juce::String ("Pitch Off"));
+            repaint();
+            return;
+        }
+
         for (int i = 0; i < xvdsp::kNumNeckScales; ++i)
         {
             if (scaleChipRects[static_cast<size_t> (i)].contains (pt))
@@ -1974,31 +2177,187 @@ public:
 
     void mouseMove (const juce::MouseEvent& e) override
     {
+        const auto pt = e.position;
         int hov = -1;
         for (int i = 0; i < xvdsp::kNumNeckScales; ++i)
-            if (scaleChipRects[static_cast<size_t> (i)].contains (e.position))
+            if (scaleChipRects[static_cast<size_t> (i)].contains (pt))
             {
                 hov = i;
                 break;
             }
-        if (hov != hoveredChip)
+
+        int hovAb = -1;
+        for (int i = 0; i < 2; ++i)
+            if (abRect[static_cast<size_t> (i)].contains (pt))
+            {
+                hovAb = i;
+                break;
+            }
+
+        const bool hovOido = oidoRect.contains (pt);
+        const bool hovMetro = metroRect.contains (pt);
+        const bool hovPitch = pitchDecRect.contains (pt) || pitchIncRect.contains (pt)
+                              || pitchValRect.contains (pt);
+
+        if (hov != hoveredChip || hovAb != hoveredAb || hovOido != hoveredOido
+            || hovMetro != hoveredMetro || hovPitch != hoveredPitch)
         {
-            hoveredChip = hov;
+            hoveredChip  = hov;
+            hoveredAb    = hovAb;
+            hoveredOido  = hovOido;
+            hoveredMetro = hovMetro;
+            hoveredPitch = hovPitch;
+            setMouseCursor ((hov >= 0 || hovAb >= 0 || hovOido || hovMetro || hovPitch)
+                                ? juce::MouseCursor::PointingHandCursor
+                                : juce::MouseCursor::NormalCursor);
             repaint();
         }
     }
 
 private:
+    static juce::uint32 nowMs() noexcept { return juce::Time::getMillisecondCounter(); }
+
+    static juce::String noteLabel (int midi)
+    {
+        return juce::String::fromUTF8 (xvdsp::kNoteNamesEs[xvdsp::pitchClassOf (midi)])
+               + juce::String (midi / 12 - 1);
+    }
+
+    void tapTempo()
+    {
+        const double t = juce::Time::getMillisecondCounterHiRes();
+        if (tapCount > 0 && (t - lastTapMs) > 2200.0)
+            tapCount = 0;                     // se cortó la racha: arranca de nuevo
+        lastTapMs = t;
+        if (tapCount < 4)
+            tapBuf[tapCount++] = t;
+        else
+        {
+            tapBuf[0] = tapBuf[1];
+            tapBuf[1] = tapBuf[2];
+            tapBuf[2] = tapBuf[3];
+            tapBuf[3] = t;
+        }
+        if (tapCount == 4)
+        {
+            const double avgMs = (tapBuf[3] - tapBuf[0]) / 3.0;
+            if (avgMs > 80.0 && avgMs < 3000.0)
+                bpm = juce::jlimit (20, 400, static_cast<int> (std::lround (60000.0 / avgMs)));
+        }
+    }
+
+    void pickOidoTarget()
+    {
+        const auto& tuning = xvdsp::effectiveTuning (processor.getTuningIndex());
+        int midi = 0;
+
+        if (activeScale >= 0 && activeScale < xvdsp::kNumNeckScales && tuning.numStrings > 0)
+        {
+            // Posiciones de la escala activa dentro de los primeros17 trastes
+            std::vector<int> cands;
+            const auto& sd = xvdsp::kNeckScales[activeScale];
+            for (int s = 0; s < juce::jmin (tuning.numStrings, 4); ++s)
+                for (int f = 0; f <= 17; ++f)
+                    if (xvdsp::inScale (xvdsp::pitchClassOf (tuning.targetMidi[s] + f), rootPc, sd))
+                        cands.push_back (tuning.targetMidi[s] + f);
+            if (! cands.empty())
+                midi = cands[static_cast<size_t> (
+                    juce::Random::getSystemRandom().nextInt (static_cast<int> (cands.size())))];
+        }
+        if (midi == 0)
+            midi = 28 + juce::Random::getSystemRandom().nextInt (28);   // E1..C3
+
+        oidoTarget     = midi;
+        targetSetMs    = nowMs();
+        wrongSinceMs   = 0;
+        nextTargetMs   = 0;
+        processor.setEarTrainingTarget (midi);
+        oidoMsg     = "Oído: tocá " + noteLabel (midi);
+        oidoMsgKind = 0;
+    }
+
+    void judgeOido (const xvdsp::TunerReading& r) noexcept
+    {
+        const auto t = nowMs();
+
+        if (nextTargetMs != 0)
+        {
+            if (t >= nextTargetMs)
+                pickOidoTarget();
+            return;
+        }
+        if (static_cast<juce::int32> (t - targetSetMs) < 800)
+            return;                                   // deja sonar el tono de referencia
+        if (std::abs (r.rawCents) > 55.0f)
+        {
+            wrongSinceMs = 0;                         // sólo juzga notas afinadas
+            return;
+        }
+
+        if (r.midiNote == oidoTarget)
+        {
+            ++oidoHits;
+            ++oidoRounds;
+            const float secs = static_cast<float> (t - targetSetMs) / 1000.0f;
+            oidoMsg = "¡Bien! " + noteLabel (oidoTarget) + " en "
+                      + juce::String (secs, 1) + " s  ("
+                      + juce::String (oidoHits) + "/" + juce::String (oidoRounds) + ")";
+            oidoMsgKind = 1;
+            nextTargetMs = t + 1500;
+        }
+        else
+        {
+            if (wrongSinceMs == 0)
+                wrongSinceMs = t;
+            else if (static_cast<juce::int32> (t - wrongSinceMs) > 1000)
+            {
+                ++oidoRounds;
+                oidoMsg = "Era " + noteLabel (oidoTarget) + " — tocaste "
+                          + noteLabel (r.midiNote) + "  ("
+                          + juce::String (oidoHits) + "/" + juce::String (oidoRounds) + ")";
+                oidoMsgKind = 2;
+                nextTargetMs = t + 1800;
+            }
+        }
+    }
+
     XVBassPedalAudioProcessor& processor;
     std::function<void()> onClose;
+    std::function<void (const juce::String&)> onHud;
+
+    juce::Image bassImg[2];
+    int activeBass = 0;              //0 = Squier,1 = Sterling (persiste en el estado)
 
     int  lastMidi     = 69;
     int  rootPc       = 9;
     bool hasAnyNote   = false;
     int  activeScale  = -1;
     int  hoveredChip  = -1;
+    int  hoveredAb    = -1;
+    bool hoveredOido  = false;
+    bool hoveredMetro = false;
+    bool hoveredPitch = false;
 
-    juce::Rectangle<float> closeRect;
+    // Ensayo: tap-tempo
+    double tapBuf[4] {};
+    double lastTapMs = 0.0;
+    int    tapCount  = 0;
+    int    bpm       = 90;
+
+    // Entrenamiento de oído
+    bool        oidoActive    = false;
+    int         oidoTarget    = 69;
+    int         oidoHits      = 0;
+    int         oidoRounds    = 0;
+    juce::String oidoMsg;
+    int         oidoMsgKind   = 0;   //0 = info,1 = acierto,2 = error
+    juce::uint32 targetSetMs  = 0;
+    juce::uint32 wrongSinceMs = 0;
+    juce::uint32 nextTargetMs = 0;
+
+    juce::Rectangle<float> closeRect, oidoRect, metroRect;
+    juce::Rectangle<float> pitchDecRect, pitchIncRect, pitchValRect;
+    std::array<juce::Rectangle<float>, 2> abRect {};
     std::array<juce::Rectangle<float>, xvdsp::kNumNeckScales> scaleChipRects {};
 };
 
@@ -2084,6 +2443,8 @@ private:
     bool hoverUpdateBadge = false;
 
     xvdsp::TunerReading latestTunerReading {};
+    juce::Rectangle<float> fftStripRect;   // franja del espectro FFT en vivo
+    float lastSpecSum = -1.0f;
 
     juce::String hudText;
     float hudAlpha = 0.0f;
