@@ -117,8 +117,9 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
         audioProcessor,
         [this]
         {
+            const auto safeThis = juce::Component::SafePointer<XVBassPedalAudioProcessorEditor> (this);
             audioProcessor.launchPluginUpdateAsync (
-                [safeThis = juce::Component::SafePointer<XVBassPedalAudioProcessorEditor> (this)] (const juce::String& msg)
+                [safeThis] (const juce::String& msg)
                 {
                     if (safeThis != nullptr)
                         safeThis->showHudMessage (msg, 110);
@@ -324,7 +325,9 @@ void XVBassPedalAudioProcessorEditor::openApplePresetMenu()
                        .withTargetScreenArea (localAreaToGlobal (fullCapsule.toNearestInt()))
                        .withMinimumWidth (juce::jmax (268, juce::roundToInt (fullCapsule.getWidth())));
 
-    menu.showMenuAsync (options, [safeThis = juce::Component::SafePointer<XVBassPedalAudioProcessorEditor> (this)] (int result)
+    menu.showMenuAsync (options, [safeThis = juce::Component::SafePointer<XVBassPedalAudioProcessorEditor> (this),
+                                  kActionOpenSaveCard, kActionMakeCurrentDef, kActionClearDef,
+                                  kActionOpenExportCard, kActionSyncCloudNow, kActionRunAutoUpdate] (int result)
     {
         if (safeThis == nullptr || result <= 0)
             return;
