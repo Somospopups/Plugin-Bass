@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "pluginVersion": "1.9.0",
+  "pluginVersion": "1.10.0",
   "presetsRevision": 1,
-  "updateNotes": "Panel Bass: tus bajos Squier y Sterling con selector A/B, notas y trastes sobre las cuerdas reales, metronomo tap y Pitch; modo Oido con tono de referencia; espectro FFT en vivo de 72 bandas; actualizacion con pre-descarga verificada e instalacion silenciosa en Windows.",
+  "updateNotes": "Panel del bajo debajo del pedal, del ancho del pedal, con boton de fullscreen para desmontarlo; tercer bajo Squier Japan 92 (azul) con selector A/B/C; metronomo tap y Pitch para ensayar siguen en el panel.",
   "downloadUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "downloadUrlWin": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "pkgDirectUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest/download/Instalar_XV_Bass_Pedal_Mac_Universal.pkg",
