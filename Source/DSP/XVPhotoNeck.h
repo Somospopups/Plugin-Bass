@@ -36,6 +36,12 @@ inline constexpr PhotoNeckGeom kPhotoNeckSterling {
     0.869946f, 0.752695f, {{ 0.459248f, 0.490596f, 0.520376f, 0.548589f }}
 };
 
+// Squier Japan 1992 "Famous" (azul): nut en1468/1835, escala1350 px,
+// cuerdas y =239,257,277,297 sobre512.
+inline constexpr PhotoNeckGeom kPhotoNeckJapan {
+    0.800000f, 0.735695f, {{ 0.466797f, 0.501953f, 0.541016f, 0.580078f }}
+};
+
 // x (fracción del ancho) del ALAMBRE del traste n (1..20). n<=0 -> nut.
 // Fórmula física: distancia desde el nut = escala * (1 - 2^(-n/12)).
 inline float photoWireFrac (const PhotoNeckGeom& g, int fret) noexcept

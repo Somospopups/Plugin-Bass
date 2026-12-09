@@ -9,6 +9,8 @@ void XVNeckCard::loadBassImages()
                                                   BinaryData::bass_squier_pngSize);
     bassImg[1] = juce::ImageCache::getFromMemory (BinaryData::bass_sterling_png,
                                                   BinaryData::bass_sterling_pngSize);
+    bassImg[2] = juce::ImageCache::getFromMemory (BinaryData::bass_japan_png,
+                                                  BinaryData::bass_japan_pngSize);
 }
 
 XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAudioProcessor& p)
@@ -102,7 +104,14 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
 
     neckCard = std::make_unique<XVNeckCard> (audioProcessor,
                                               [this] { toggleNeckCard(); },
-                                              [this] (const juce::String& m) { showHudMessage (m); });
+                                              [this] (const juce::String& m) { showHudMessage (m); },
+                                              [this]
+                                              {
+                                                  bassPanelFullscreen = ! bassPanelFullscreen;
+                                                  neckCard->panelFullscreen = bassPanelFullscreen;
+                                                  resized();
+                                                  repaint();
+                                              });
     addChildComponent (*neckCard);
 
     pitchCard = std::make_unique<XVApplePitchCard> (
@@ -166,7 +175,7 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
     }
 #else
     setResizable (true, true);
-    setResizeLimits (520, juce::roundToInt (520.0 / aspect), 1347, 1165);
+    setResizeLimits (520, juce::roundToInt (520.0 / aspect), 1347, juce::roundToInt (kRefHeight + 340.0f));
     getConstrainer()->setFixedAspectRatio (aspect);
 
     // Tamaño inicial adaptativo según la pantalla (ideal tanto en notebooks 1366x768 como en monitores grandes)
@@ -252,7 +261,40 @@ void XVBassPedalAudioProcessorEditor::toggleTunerCard()
 void XVBassPedalAudioProcessorEditor::toggleNeckCard()
 {
     closeAllFloatingCardsExcept (neckCard.get());
-    neckCard->setVisible (! neckCard->isVisible());
+    const bool nextOpen = ! neckCard->isVisible();
+
+    if (nextOpen)
+    {
+        if (preBassH == 0)
+        {
+            preBassW = getWidth();
+            preBassH = getHeight();
+        }
+        bassPanelFullscreen = false;
+        if (neckCard != nullptr)
+            neckCard->panelFullscreen = false;
+
+        // El panel del bajo vive debajo del pedal: la ventana crece para darle lugar
+        if (getConstrainer() != nullptr)
+            getConstrainer()->setFixedAspectRatio (0.0);
+        const float s = juce::jmin (getWidth() / kRefWidth, getHeight() / kRefHeight);
+        const int wantH = getHeight() + juce::roundToInt (326.0f * s);
+        setSize (getWidth(), juce::jmin (wantH, juce::roundToInt (kRefHeight + 340.0f)));
+    }
+    else
+    {
+        bassPanelFullscreen = false;
+        if (neckCard != nullptr)
+            neckCard->panelFullscreen = false;
+        if (preBassW > 0 && preBassH > 0)
+            setSize (preBassW, preBassH);
+        preBassW = preBassH = 0;
+        if (getConstrainer() != nullptr)
+            getConstrainer()->setFixedAspectRatio (kRefWidth / kRefHeight);
+    }
+
+    neckCard->setVisible (nextOpen);
+    resized();
     repaint();
 }
 
@@ -584,7 +626,8 @@ void XVBassPedalAudioProcessorEditor::paint (juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat();
     const float s  = juce::jmin (bounds.getWidth() / kRefWidth, bounds.getHeight() / kRefHeight);
     const float ox = (bounds.getWidth()  - kRefWidth  * s) * 0.5f;
-    const float oy = (bounds.getHeight() - kRefHeight * s) * 0.5f;
+    const bool bassOpen = neckCard != nullptr && neckCard->isVisible();
+    const float oy = bassOpen ? 0.0f : (bounds.getHeight() - kRefHeight * s) * 0.5f;
     const float sx = s;
     const float sy = s;
 
@@ -892,7 +935,8 @@ void XVBassPedalAudioProcessorEditor::resized()
     const float h  = static_cast<float> (getHeight());
     const float s  = juce::jmin (w / kRefWidth, h / kRefHeight);
     const float ox = (w - kRefWidth  * s) * 0.5f;
-    const float oy = (h - kRefHeight * s) * 0.5f;
+    const bool bassOpen = neckCard != nullptr && neckCard->isVisible();
+    const float oy = bassOpen ? 0.0f : (h - kRefHeight * s) * 0.5f;
 
     auto mapPedalRect = [s, ox, oy] (float x, float y, float rw, float rh) -> juce::Rectangle<int>
     {
@@ -945,7 +989,7 @@ void XVBassPedalAudioProcessorEditor::resized()
     savePillRect   = { nextArrowRect.getRight() + gapMid, pillY, wSave, pillH };
     exportPillRect = { savePillRect.getRight() + gapIn, pillY, wExport, pillH };
     updateBadgeRect = { w - 224.0f * s - 12.0f,
-                        h -  52.0f * s - 10.0f,
+                        bassOpen ? oy + (kRefHeight - 62.0f) * s : h - 52.0f * s - 10.0f,
                         204.0f * s, 38.0f * s };
 
     // Franja del espectro FFT: borde inferior del chasis, a la izquierda del badge
@@ -967,9 +1011,22 @@ void XVBassPedalAudioProcessorEditor::resized()
 
     if (neckCard != nullptr)
     {
-        const int nw = juce::roundToInt (660.0f * s);
-        const int nh = juce::roundToInt (310.0f * s);
-        neckCard->setBounds (juce::roundToInt (cxPedal) - nw / 2, cardTopY, nw, nh);
+        if (! bassOpen)
+        {
+            const int nw = juce::roundToInt (660.0f * s);
+            const int nh = juce::roundToInt (310.0f * s);
+            neckCard->setBounds (juce::roundToInt (cxPedal) - nw / 2, cardTopY, nw, nh);
+        }
+        else if (bassPanelFullscreen)
+        {
+            neckCard->setBounds (getLocalBounds());
+        }
+        else
+        {
+            // Panel debajo del pedal, del ancho completo de la ventana (= ancho del pedal)
+            const int py = juce::roundToInt (oy + (kRefHeight + 6.0f) * s);
+            neckCard->setBounds (0, py, getWidth(), juce::jmax (140, getHeight() - py));
+        }
     }
 
     if (updateCard != nullptr)

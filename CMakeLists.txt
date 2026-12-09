@@ -134,6 +134,7 @@ juce_add_binary_data(XVBassPedalAssets
         Resources/footswitch_1_down.png
         Resources/bass_squier.png
         Resources/bass_sterling.png
+        Resources/bass_japan.png
 )
 
 target_compile_definitions(XVBassPedal

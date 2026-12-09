@@ -6,7 +6,7 @@
 
 namespace XVCloudConfig
 {
-    inline constexpr const char* kPluginVersion     = "1.9.0";
+    inline constexpr const char* kPluginVersion     = "1.10.0";
     inline constexpr int         kBuiltInPresetsRev = 1;
     inline constexpr const char* kManifestUrlMain   = "https://raw.githubusercontent.com/Somospopups/Plugin-Bass/main/xv_updates.json";
     inline constexpr const char* kManifestUrlMaster = "https://raw.githubusercontent.com/Somospopups/Plugin-Bass/master/xv_updates.json";
@@ -167,7 +167,7 @@ public:
     bool isEarTrainingActive() const noexcept { return earActive.load (std::memory_order_relaxed); }
 
     // Modelo de bajo del panel Bass (0 = Squier,1 = Sterling) — persiste con el estado
-    void setBassModel (int m) noexcept { bassModelStore.store (m == 1 ? 1 : 0, std::memory_order_relaxed); }
+    void setBassModel (int m) noexcept { bassModelStore.store (juce::jlimit (0, 2, m), std::memory_order_relaxed); }
     int  getBassModel() const noexcept { return bassModelStore.load (std::memory_order_relaxed); }
 
     // Nivel1 del auto-update: instalador pre-descargado y verificado en TEMP

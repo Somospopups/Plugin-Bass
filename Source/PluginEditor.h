@@ -1711,13 +1711,18 @@ class XVNeckCard final : public juce::Component
 public:
     XVNeckCard (XVBassPedalAudioProcessor& proc,
                 std::function<void()> onCloseCallback,
-                std::function<void (const juce::String&)> hudCallback)
-        : processor (proc), onClose (std::move (onCloseCallback)), onHud (std::move (hudCallback))
+                std::function<void (const juce::String&)> hudCallback,
+                std::function<void()> fullscreenCallback)
+        : processor (proc), onClose (std::move (onCloseCallback)), onHud (std::move (hudCallback)),
+          onFullscreen (std::move (fullscreenCallback))
     {
         setMouseCursor (juce::MouseCursor::NormalCursor);
-        activeBass = juce::jlimit (0, 1, processor.getBassModel());
+        activeBass = juce::jlimit (0, 2, processor.getBassModel());
         loadBassImages();
     }
+
+    // Lo pone el editor: true = el panel tapa toda la ventana (fullscreen)
+    bool panelFullscreen = false;
 
     // Definida en PluginEditor.cpp (carga los PNG desde BinaryData).
     void loadBassImages();
@@ -1744,7 +1749,7 @@ public:
     {
         const auto b = getLocalBounds().toFloat();
         const float w   = b.getWidth();
-        const float sc  = w / 660.0f;
+        const float sc  = juce::jmin (w / 660.0f, b.getHeight() / 310.0f);
 
         juce::DropShadow cardShadow (juce::Colours::black.withAlpha (0.68f),
                                      juce::roundToInt (22.0f * sc),
@@ -1760,7 +1765,8 @@ public:
         // --- Fila de título + leyenda/estado Oído + botón Oído + cerrar
         const float topY = card.getY() + 11.0f * sc;
         closeRect = { card.getRight() - 33.0f * sc, topY, 21.0f * sc, 21.0f * sc };
-        oidoRect  = { closeRect.getX() - 56.0f * sc, topY, 48.0f * sc, 21.0f * sc };
+        fullRect  = { closeRect.getX() - 27.0f * sc, topY, 21.0f * sc, 21.0f * sc };
+        oidoRect  = { fullRect.getX() - 56.0f * sc, topY, 48.0f * sc, 21.0f * sc };
 
         g.setColour (juce::Colour (0xffebebf0));
         g.setFont (makeXvFont (13.0f * sc, juce::Font::bold));
@@ -1769,7 +1775,7 @@ public:
                     juce::Justification::centredLeft, false);
 
         const juce::Rectangle<float> legendRect (card.getX() + 70.0f * sc, topY,
-                                                 oidoRect.getX() - card.getX() - 76.0f * sc, 21.0f * sc);
+                                                 fullRect.getX() - card.getX() - 76.0f * sc, 21.0f * sc);
         if (oidoActive && oidoMsg.isNotEmpty())
         {
             const juce::Colour msgCol = oidoMsgKind ==1 ? juce::Colour (0xff4ade80)
@@ -1801,6 +1807,36 @@ public:
             g.drawText ("Oído", oidoRect, juce::Justification::centred, false);
         }
 
+        // Desmontar del pedal / fullscreen (esquinas expandir <-> restaurar)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.11f));
+            g.fillEllipse (fullRect);
+            const auto c = fullRect.getCentre();
+            const float r = 5.6f * sc;
+            const float a2 = 4.6f * sc;
+            const float lw = 1.5f * sc;
+            g.setColour (juce::Colour (0xffd4d4d8));
+            auto bracket = [&] (float cx, float cy, float dx, float dy)
+            {
+                g.drawLine (cx, cy, cx + dx * a2, cy, lw);
+                g.drawLine (cx, cy, cx, cy + dy * a2, lw);
+            };
+            if (! panelFullscreen)
+            {
+                bracket (c.x - r, c.y - r,  1.0f,  1.0f);
+                bracket (c.x + r, c.y - r, -1.0f,  1.0f);
+                bracket (c.x - r, c.y + r,  1.0f, -1.0f);
+                bracket (c.x + r, c.y + r, -1.0f, -1.0f);
+            }
+            else
+            {
+                bracket (c.x - r + a2, c.y - r + a2, -1.0f, -1.0f);
+                bracket (c.x + r - a2, c.y - r + a2,  1.0f, -1.0f);
+                bracket (c.x - r + a2, c.y + r - a2, -1.0f,  1.0f);
+                bracket (c.x + r - a2, c.y + r - a2,  1.0f,  1.0f);
+            }
+        }
+
         // Cerrar
         g.setColour (juce::Colours::white.withAlpha (0.11f));
         g.fillEllipse (closeRect);
@@ -1808,7 +1844,9 @@ public:
                                    juce::Colour (0xffd4d4d8));
 
         // --- Foto del bajo (diapasón real con sus cuerdas)
-        const auto& geom = (activeBass == 0) ? xvdsp::kPhotoNeckSquier : xvdsp::kPhotoNeckSterling;
+        const auto& geom = (activeBass == 0) ? xvdsp::kPhotoNeckSquier
+                           : (activeBass == 1) ? xvdsp::kPhotoNeckSterling
+                                               : xvdsp::kPhotoNeckJapan;
         const auto& img  = bassImg[activeBass];
         const auto& tuning = xvdsp::effectiveTuning (processor.getTuningIndex());
         const int numStrings = juce::jmin (tuning.numStrings, 4);   // la foto es de4 cuerdas
@@ -1932,9 +1970,9 @@ public:
 
         // Selector A/B de bajo
         {
-            const char* abNames[2] = { "Squier", "Sterling" };
+            const char* abNames[3] = { "Squier", "Sterling", "Squier '92" };
             float abX = card.getX() + 14.0f * sc;
-            for (int i = 0; i < 2; ++i)
+            for (int i = 0; i < 3; ++i)
             {
                 auto tf = makeXvFont (10.2f * sc, juce::Font::bold);
                 const float cw = measureXvStringWidth (tf, abNames[i]) + 16.0f * sc;
@@ -2114,8 +2152,16 @@ public:
             return;
         }
 
-        // Selector A/B del bajo
-        for (int i = 0; i < 2; ++i)
+        // Desmontar / fullscreen
+        if (fullRect.contains (pt))
+        {
+            if (onFullscreen)
+                onFullscreen();
+            return;
+        }
+
+        // Selector A/B/C del bajo
+        for (int i = 0; i < 3; ++i)
         {
             if (abRect[static_cast<size_t> (i)].contains (pt))
             {
@@ -2187,27 +2233,29 @@ public:
             }
 
         int hovAb = -1;
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 3; ++i)
             if (abRect[static_cast<size_t> (i)].contains (pt))
             {
                 hovAb = i;
                 break;
             }
 
+        const bool hovFull = fullRect.contains (pt);
         const bool hovOido = oidoRect.contains (pt);
         const bool hovMetro = metroRect.contains (pt);
         const bool hovPitch = pitchDecRect.contains (pt) || pitchIncRect.contains (pt)
                               || pitchValRect.contains (pt);
 
         if (hov != hoveredChip || hovAb != hoveredAb || hovOido != hoveredOido
-            || hovMetro != hoveredMetro || hovPitch != hoveredPitch)
+            || hovMetro != hoveredMetro || hovPitch != hoveredPitch || hovFull != hoveredFull)
         {
             hoveredChip  = hov;
             hoveredAb    = hovAb;
             hoveredOido  = hovOido;
             hoveredMetro = hovMetro;
             hoveredPitch = hovPitch;
-            setMouseCursor ((hov >= 0 || hovAb >= 0 || hovOido || hovMetro || hovPitch)
+            hoveredFull  = hovFull;
+            setMouseCursor ((hov >= 0 || hovAb >= 0 || hovOido || hovMetro || hovPitch || hovFull)
                                 ? juce::MouseCursor::PointingHandCursor
                                 : juce::MouseCursor::NormalCursor);
             repaint();
@@ -2324,9 +2372,10 @@ private:
     XVBassPedalAudioProcessor& processor;
     std::function<void()> onClose;
     std::function<void (const juce::String&)> onHud;
+    std::function<void()> onFullscreen;
 
-    juce::Image bassImg[2];
-    int activeBass = 0;              //0 = Squier,1 = Sterling (persiste en el estado)
+    juce::Image bassImg[3];
+    int activeBass = 0;              //0 = Squier,1 = Sterling,2 = Squier '92 (persiste)
 
     int  lastMidi     = 69;
     int  rootPc       = 9;
@@ -2335,6 +2384,7 @@ private:
     int  hoveredChip  = -1;
     int  hoveredAb    = -1;
     bool hoveredOido  = false;
+    bool hoveredFull  = false;
     bool hoveredMetro = false;
     bool hoveredPitch = false;
 
@@ -2355,9 +2405,9 @@ private:
     juce::uint32 wrongSinceMs = 0;
     juce::uint32 nextTargetMs = 0;
 
-    juce::Rectangle<float> closeRect, oidoRect, metroRect;
+    juce::Rectangle<float> closeRect, fullRect, oidoRect, metroRect;
     juce::Rectangle<float> pitchDecRect, pitchIncRect, pitchValRect;
-    std::array<juce::Rectangle<float>, 2> abRect {};
+    std::array<juce::Rectangle<float>, 3> abRect {};
     std::array<juce::Rectangle<float>, xvdsp::kNumNeckScales> scaleChipRects {};
 };
 
@@ -2416,6 +2466,8 @@ private:
     std::unique_ptr<XVFootswitchButton>    footswitch;
     std::unique_ptr<XVAppleTunerCard>      tunerCard;
     std::unique_ptr<XVNeckCard>            neckCard;
+    bool  bassPanelFullscreen = false;     // el panel tapa toda la ventana
+    int   preBassW = 0, preBassH = 0;      // tamaño de la ventana antes de abrir el panel
     std::unique_ptr<XVApplePitchCard>      pitchCard;
     std::unique_ptr<XVAppleSavePresetCard> savePresetCard;
     std::unique_ptr<XVAppleExportCard>     exportCard;

@@ -22,6 +22,8 @@ namespace BinaryData
     extern const int   bass_squier_pngSize;
     extern const char* bass_sterling_png;
     extern const int   bass_sterling_pngSize;
+    extern const char* bass_japan_png;
+    extern const int   bass_japan_pngSize;
 
     const char* getNamedResource (const char* resourceNameUTF8, int& dataSizeInBytes);
     int  getNamedResourceListSize();

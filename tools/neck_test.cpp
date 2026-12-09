@@ -119,7 +119,7 @@ int main()
 
     std::printf("-- foto del bajo (panel Bass) --\n");
 
-    for (const auto* g : { &kPhotoNeckSquier, &kPhotoNeckSterling })
+    for (const auto* g : { &kPhotoNeckSquier, &kPhotoNeckSterling, &kPhotoNeckJapan })
     {
         const bool isSquier = (g == &kPhotoNeckSquier);
         const char* who = isSquier ? "Squier" : "Sterling";
