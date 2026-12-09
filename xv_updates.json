@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "pluginVersion": "1.7.0",
+  "pluginVersion": "1.8.0",
   "presetsRevision": 1,
-  "updateNotes": "Afinaciones alternativas (Mi estándar, Drop D, Re estándar, Drop C, Si estándar 5a y Cromático) con guía subir/aflojar por cuerda, notas en do-re-mi, tests de precisión en CI y aviso de actualización al abrir el plugin.",
+  "updateNotes": "Mastil en pantalla: al tocar una nota se colorean sus unisonos (ambar) y octavas (celeste) en el diapason de la afinacion activa, con sugerencia de escalas (mayor, menor, menor armonica, pentatomicas y blues) desde la nota tocada.",
   "downloadUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "downloadUrlWin": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "pkgDirectUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest/download/Instalar_XV_Bass_Pedal_Mac_Universal.pkg",
