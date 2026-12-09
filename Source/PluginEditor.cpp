@@ -112,6 +112,30 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
         [this] { exportCard->setVisible (false); repaint(); });
     addChildComponent (*exportCard);
 
+    // Tarjeta de aviso de actualizacion: se muestra sola si hay version nueva
+    updateCard = std::make_unique<XVAppleUpdateCard> (
+        audioProcessor,
+        [this]
+        {
+            audioProcessor.launchPluginUpdateAsync (
+                [safeThis = juce::Component::SafePointer<XVBassPedalAudioProcessorEditor> (this)] (const juce::String& msg)
+                {
+                    if (safeThis != nullptr)
+                        safeThis->showHudMessage (msg, 110);
+                });
+            if (updateCard != nullptr)
+                updateCard->setVisible (false);
+            repaint();   // queda la pastilla "Actualizar" como indicador
+        },
+        [this]
+        {
+            audioProcessor.setUpdateDismissedVersion (audioProcessor.getRemotePluginVersion());
+            if (updateCard != nullptr)
+                updateCard->setVisible (false);
+            repaint();
+        });
+    addChildComponent (*updateCard);
+
     const double aspect = static_cast<double> (kRefWidth) / static_cast<double> (kRefHeight);
 #if JUCE_IOS
     setResizable (true, false);
@@ -147,9 +171,13 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
             {
                 if (msg.isNotEmpty())
                     safeThis->showHudMessage (msg, 95);
+                safeThis->maybeShowUpdateCard();
                 safeThis->repaint();
             }
         });
+
+    // Si el manifiesto en cache ya trae una version nueva, avisar apenas abrir
+    maybeShowUpdateCard();
 }
 
 XVBassPedalAudioProcessorEditor::~XVBassPedalAudioProcessorEditor()
@@ -172,6 +200,24 @@ void XVBassPedalAudioProcessorEditor::closeAllFloatingCardsExcept (juce::Compone
         savePresetCard->setVisible (false);
     if (exportCard != nullptr && exportCard.get() != keepOpen && exportCard->isVisible())
         exportCard->setVisible (false);
+    if (updateCard != nullptr && updateCard.get() != keepOpen && updateCard->isVisible())
+        updateCard->setVisible (false);
+}
+
+void XVBassPedalAudioProcessorEditor::maybeShowUpdateCard()
+{
+    if (updateCard == nullptr)
+        return;
+    if (! audioProcessor.hasPluginUpdateAvailable())
+        return;
+    if (audioProcessor.getUpdateDismissedVersion() == audioProcessor.getRemotePluginVersion())
+        return;
+    if (updateCard->isVisible())
+        return;
+
+    closeAllFloatingCardsExcept (updateCard.get());
+    updateCard->setVisible (true);
+    repaint();
 }
 
 void XVBassPedalAudioProcessorEditor::toggleTunerCard()
@@ -468,6 +514,13 @@ void XVBassPedalAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
     if (exportCard != nullptr && exportCard->isVisible() && ! exportCard->getBounds().toFloat().contains (pt))
     {
         exportCard->setVisible (false);
+        repaint();
+    }
+    // La tarjeta de actualizacion se cierra al tocar afuera (no persiste el
+    // descarte: sola vuelve a aparecer en la proxima apertura)
+    if (updateCard != nullptr && updateCard->isVisible() && ! updateCard->getBounds().toFloat().contains (pt))
+    {
+        updateCard->setVisible (false);
         repaint();
     }
 }
@@ -793,6 +846,15 @@ void XVBassPedalAudioProcessorEditor::resized()
         const int tw = juce::roundToInt (510.0f * s);
         const int th = juce::roundToInt (300.0f * s);
         tunerCard->setBounds (juce::roundToInt (cxPedal) - tw / 2, cardTopY, tw, th);
+    }
+
+    if (updateCard != nullptr)
+    {
+        const int uw = juce::roundToInt (430.0f * s);
+        const int uh = juce::roundToInt (258.0f * s);
+        updateCard->setBounds (juce::roundToInt (cxPedal) - uw / 2,
+                               juce::roundToInt (juce::jmax (static_cast<float> (cardTopY), (h - uh) / 2.0f)),
+                               uw, uh);
     }
 
     if (pitchCard != nullptr)

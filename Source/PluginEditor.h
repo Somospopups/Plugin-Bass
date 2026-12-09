@@ -1220,6 +1220,114 @@ private:
 /**
  * Tarjeta flotante estilo iPhone Dynamic Island / Logic Pro para el Afinador Cromático de Bajo.
  */
+// Tarjeta de aviso de actualizacion (estilo Apple). Se muestra sola al abrir
+// el editor cuando GitHub tiene una version mas nueva que la instalada;
+// "Mas tarde" la descarta para ESA version (vuelve a salir con una mas nueva).
+class XVAppleUpdateCard final : public juce::Component
+{
+public:
+    XVAppleUpdateCard (XVBassPedalAudioProcessor& proc,
+                       std::function<void()> onActualizar,
+                       std::function<void()> onMasTarde)
+        : processor (proc),
+          actualizar (std::move (onActualizar)),
+          masTarde (std::move (onMasTarde))
+    {
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        const float sc = r.getWidth() / 430.0f;
+
+        // Sombra suave + fondo estilo Apple
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillRoundedRectangle (r.translated (0.0f, 5.0f * sc), 20.0f * sc);
+        g.setColour (juce::Colour (0xff1c1c22));
+        g.fillRoundedRectangle (r, 20.0f * sc);
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.drawRoundedRectangle (r, 20.0f * sc, 1.2f);
+
+        const float pad = 26.0f * sc;
+        auto area = r.reduced (pad);
+
+        g.setColour (juce::Colour (0xff8e8e93));
+        g.setFont (makeXvFont (11.5f * sc, juce::Font::bold));
+        g.drawText (juce::String::fromUTF8 ("ACTUALIZACI\xc3\x93N DISPONIBLE"),
+                    area.removeFromTop (17.0f * sc), juce::Justification::centred, false);
+
+        g.setColour (juce::Colour (0xff30d158));
+        g.setFont (makeXvFont (46.0f * sc, juce::Font::bold));
+        g.drawText ("v" + processor.getRemotePluginVersion(),
+                    area.removeFromTop (58.0f * sc), juce::Justification::centred, false);
+
+        g.setColour (juce::Colour (0xffd4d4d8));
+        g.setFont (makeXvFont (12.5f * sc, juce::Font::plain));
+        auto notes = area.removeFromTop (area.getHeight() - 52.0f * sc);
+        g.drawFittedText (processor.getRemoteUpdateNotes(),
+                          notes.reduced (8.0f * sc, 4.0f * sc).toNearestInt(),
+                          juce::Justification::centred, 5, 0.60f);
+
+        // Botones
+        const float bw = 158.0f * sc, bh = 38.0f * sc, gap = 14.0f * sc;
+        const float by = r.getBottom() - pad - bh;
+        const float cx = r.getCentreX();
+        btnActualizar = { cx - gap * 0.5f - bw, by, bw, bh };
+        btnMasTarde   = { cx + gap * 0.5f,       by, bw, bh };
+
+        g.setColour (hoverAct ? juce::Colour (0xff4ade80) : juce::Colour (0xff30d158));
+        g.fillRoundedRectangle (btnActualizar, bh * 0.5f);
+        g.setColour (juce::Colours::white);
+        g.setFont (makeXvFont (13.5f * sc, juce::Font::bold));
+        g.drawText (juce::String::fromUTF8 ("Actualizar ahora"),
+                    btnActualizar, juce::Justification::centred, false);
+
+        g.setColour (hoverLate ? juce::Colour (0xff3a3a42) : juce::Colour (0xff2a2a31));
+        g.fillRoundedRectangle (btnMasTarde, bh * 0.5f);
+        g.setColour (juce::Colour (0xffd4d4d8));
+        g.setFont (makeXvFont (13.5f * sc, juce::Font::plain));
+        g.drawText (juce::String::fromUTF8 ("M\xc3\xa1s tarde"),
+                    btnMasTarde, juce::Justification::centred, false);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const auto pt = e.position;
+        if (btnActualizar.contains (pt)) { if (actualizar) actualizar(); return; }
+        if (btnMasTarde.contains (pt))   { if (masTarde)   masTarde();   return; }
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const bool a = btnActualizar.contains (e.position);
+        const bool l = btnMasTarde.contains (e.position);
+        if (a != hoverAct || l != hoverLate)
+        {
+            hoverAct = a;
+            hoverLate = l;
+            repaint();
+        }
+    }
+
+    void mouseExit (const juce::MouseEvent&) override
+    {
+        if (hoverAct || hoverLate)
+        {
+            hoverAct = false;
+            hoverLate = false;
+            repaint();
+        }
+    }
+
+private:
+    XVBassPedalAudioProcessor& processor;
+    std::function<void()> actualizar;
+    std::function<void()> masTarde;
+    juce::Rectangle<float> btnActualizar, btnMasTarde;
+    bool hoverAct = false, hoverLate = false;
+};
+
 class XVAppleTunerCard final : public juce::Component
 {
 public:
@@ -1604,6 +1712,7 @@ private:
     void showHudMessage (const juce::String& text, int holdFrames = 42);
     void closeAllFloatingCardsExcept (juce::Component* keepOpen);
     void toggleTunerCard();
+    void maybeShowUpdateCard();
     void togglePitchCard();
     void toggleSavePresetCard();
     void toggleExportCard();
@@ -1642,6 +1751,7 @@ private:
     std::unique_ptr<XVApplePitchCard>      pitchCard;
     std::unique_ptr<XVAppleSavePresetCard> savePresetCard;
     std::unique_ptr<XVAppleExportCard>     exportCard;
+    std::unique_ptr<XVAppleUpdateCard>     updateCard;
 
     // 5 Píldoras flotantes minimalistas simétricas estilo macOS Sonoma / iPhone
     juce::Rectangle<float> tunerPillRect;

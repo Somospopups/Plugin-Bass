@@ -881,6 +881,7 @@ void XVBassPedalAudioProcessor::getStateInformation (juce::MemoryBlock& destData
     state.setProperty ("presetIndex", currentProgramIndex, nullptr);
     state.setProperty ("tunerA4", bassTuner.getReferenceA4(), nullptr);
     state.setProperty ("tuningIdx", getTuningIndex(), nullptr);
+    state.setProperty ("updDismissed", getUpdateDismissedVersion(), nullptr);
     if (std::unique_ptr<juce::XmlElement> xml = state.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -897,6 +898,7 @@ void XVBassPedalAudioProcessor::setStateInformation (const void* data, int sizeI
                                                 static_cast<int> (vt.getProperty ("presetIndex", 0)));
             bassTuner.setReferenceA4 (static_cast<float> (vt.getProperty ("tunerA4", 440.0f)));
             setTuningIndex (static_cast<int> (vt.getProperty ("tuningIdx", 0)));
+            setUpdateDismissedVersion (vt.getProperty ("updDismissed", "").toString());
             apvts.replaceState (vt);
         }
     }

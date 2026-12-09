@@ -147,6 +147,8 @@ public:
     bool isDownloadingUpdate() const noexcept      { return downloadingUpdate.load (std::memory_order_relaxed); }
     juce::String getRemotePluginVersion() const    { return remotePluginVersion; }
     juce::String getRemoteUpdateNotes() const      { return remoteUpdateNotes; }
+    const juce::String& getUpdateDismissedVersion() const { return updateDismissedVersion; }
+    void setUpdateDismissedVersion (const juce::String& v) { updateDismissedVersion = v; }
     void launchPluginUpdateAsync (std::function<void (const juce::String&)> onUiMessage = nullptr);
 
     juce::AudioProcessorValueTreeState apvts;
@@ -179,6 +181,7 @@ private:
     std::atomic<bool> downloadingUpdate { false };
     juce::String remotePluginVersion;
     juce::String remoteUpdateNotes;
+    juce::String updateDismissedVersion;   // version por la que se toco "Mas tarde"
     juce::String remoteWebDownloadUrlMac { XVCloudConfig::kReleasesPageUrl };
     juce::String remoteWebDownloadUrlWin { XVCloudConfig::kReleasesPageUrl };
     juce::String remoteDirectPkgUrlMac;
