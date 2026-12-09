@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "pluginVersion": "1.8.0",
+  "pluginVersion": "1.9.0",
   "presetsRevision": 1,
-  "updateNotes": "Mastil en pantalla: al tocar una nota se colorean sus unisonos (ambar) y octavas (celeste) en el diapason de la afinacion activa, con sugerencia de escalas (mayor, menor, menor armonica, pentatomicas y blues) desde la nota tocada.",
+  "updateNotes": "Panel Bass: tus bajos Squier y Sterling con selector A/B, notas y trastes sobre las cuerdas reales, metronomo tap y Pitch; modo Oido con tono de referencia; espectro FFT en vivo de 72 bandas; actualizacion con pre-descarga verificada e instalacion silenciosa en Windows.",
   "downloadUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "downloadUrlWin": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "pkgDirectUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest/download/Instalar_XV_Bass_Pedal_Mac_Universal.pkg",

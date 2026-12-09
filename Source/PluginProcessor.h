@@ -6,7 +6,7 @@
 
 namespace XVCloudConfig
 {
-    inline constexpr const char* kPluginVersion     = "1.8.0";
+    inline constexpr const char* kPluginVersion     = "1.9.0";
     inline constexpr int         kBuiltInPresetsRev = 1;
     inline constexpr const char* kManifestUrlMain   = "https://raw.githubusercontent.com/Somospopups/Plugin-Bass/main/xv_updates.json";
     inline constexpr const char* kManifestUrlMaster = "https://raw.githubusercontent.com/Somospopups/Plugin-Bass/master/xv_updates.json";
