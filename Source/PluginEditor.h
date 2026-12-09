@@ -633,12 +633,12 @@ public:
         {
             case -12: return "Sub-Octava (-1 Octava)";
             case -7:  return "La Grave (Quinta Abajo)";
-            case -5:  return "Si Estandar (Bajo 5 Cuerdas)";
+            case -5:  return juce::String::fromUTF8 ("Si Est\xc3\xa1ndar (Bajo 5 Cuerdas)");
             case -4:  return "Do Grave (C Standard)";
             case -3:  return "Reb / Do# (C# Standard)";
             case -2:  return "Re Completo (D Standard)";
             case -1:  return "Mib / Eb (1/2 Tono Abajo)";
-            case  0:  return "Mi Estandar (Afinacion Original)";
+            case  0:  return juce::String::fromUTF8 ("Mi Est\xc3\xa1ndar (Afinaci\xc3\xb3n Original)");
             case  1:  return "Capo +1 (Fa / F)";
             case  2:  return "Capo +2 (Fa# / F#)";
             case  5:  return "Capo +5 (La / Cuarta Arriba)";
@@ -671,7 +671,7 @@ public:
         const float topY = card.getY() + 11.0f * sc;
         g.setColour (juce::Colour (0xfff5f5f7));
         g.setFont (makeXvFont (13.0f * sc, juce::Font::bold));
-        g.drawText ("Pitch Digital / Afinacion",
+        g.drawText (juce::String::fromUTF8 ("Pitch Digital / Afinaci\xc3\xb3n"),
                     juce::Rectangle<float> (card.getX() + 14.0f * sc, topY, 195.0f * sc, 21.0f * sc),
                     juce::Justification::centredLeft, false);
 
@@ -747,7 +747,8 @@ public:
 
         // Sliders horizontales: Fino (Cents) y Mezcla (Dry/Wet)
         drawPillSlider (g, sc, card.getX() + 14.0f * sc, card.getY() + 136.0f * sc, card.getWidth() - 28.0f * sc,
-                        "Afinacion Fina", (cents > 0.0f ? "+" : "") + juce::String (juce::roundToInt (cents)) + " ct",
+                        juce::String::fromUTF8 ("Afinaci\xc3\xb3n Fina"),
+                        (cents > 0.0f ? "+" : "") + juce::String (juce::roundToInt (cents)) + " ct",
                         (cents + 50.0f) / 100.0f, true, centsTrackRect);
 
         drawPillSlider (g, sc, card.getX() + 14.0f * sc, card.getY() + 174.0f * sc, card.getWidth() - 28.0f * sc,
@@ -1784,7 +1785,7 @@ public:
         {
             g.setColour (juce::Colour (0xffa1a1aa));
             g.setFont (makeXvFont (10.4f * sc, juce::Font::plain));
-            g.drawText ("Ámbar: misma nota en otra cuerda · Celeste: otras octavas",
+            g.drawText (juce::String::fromUTF8 ("\xc3\x81mbar: misma nota en otra cuerda \xc2\xb7 Celeste: otras octavas"),
                         legendRect, juce::Justification::centred, false);
         }
 
@@ -1799,7 +1800,7 @@ public:
             g.drawRoundedRectangle (oidoRect, 10.5f * sc, 1.0f * sc);
             g.setFont (makeXvFont (10.4f * sc, juce::Font::bold));
             g.setColour (juce::Colour (0xffebebf0));
-            g.drawText ("Oído", oidoRect, juce::Justification::centred, false);
+            g.drawText (juce::String::fromUTF8 ("O\xc3\xado"), oidoRect, juce::Justification::centred, false);
         }
 
         // Desmontar del pedal / fullscreen (esquinas expandir <-> restaurar)
@@ -1850,7 +1851,7 @@ public:
         const float boxX   = card.getX() + 14.0f * sc + labelW;
         const float boxR   = card.getRight() - 14.0f * sc;
         const float boxY   = topY + 29.0f * sc;
-        const float boxH   = 195.0f * sc;
+        const float boxH   = juce::jmax (110.0f * sc, card.getHeight() - 110.0f * sc);
 
         float imgX = boxX, imgY = boxY, dispW = boxR - boxX, dispH = boxH;
         if (img.isValid())
@@ -1991,7 +1992,7 @@ public:
         // Metrónomo con tap-tempo (4 toques -> BPM)
         {
             auto tf = makeXvFont (10.6f * sc, juce::Font::bold);
-            const juce::String txt = "♩ = " + juce::String (bpm) + "  tap";
+            const juce::String txt = juce::String::fromUTF8 ("\xe2\x99\xa9 = ") + juce::String (bpm) + " tap";
             const float cw = measureXvStringWidth (tf, txt) + 34.0f * sc;
             metroRect = { (card.getX() + card.getWidth() * 0.5f) - cw * 0.5f, ctrlY, cw, ctrlH };
             g.setColour (juce::Colours::white.withAlpha (hoveredMetro ? 0.14f : 0.08f));
@@ -2045,7 +2046,8 @@ public:
                 g.drawRoundedRectangle (*br, ctrlH * 0.5f, 1.0f * sc);
                 g.setFont (makeXvFont (12.0f * sc, juce::Font::bold));
                 g.setColour (juce::Colour (0xffebebf0));
-                g.drawText (br == &pitchDecRect ? "−" : "+", *br, juce::Justification::centred, false);
+                g.drawText (br == &pitchDecRect ? juce::String::fromUTF8 ("\xe2\x88\x92") : juce::String ("+"),
+                            *br, juce::Justification::centred, false);
             }
             g.setColour (pOn ? juce::Colour (0xff64d2ff).withAlpha (0.20f)
                              : juce::Colours::white.withAlpha (0.06f));
@@ -2109,7 +2111,7 @@ public:
         {
             g.setColour (juce::Colour (0xff8a8a90));
             g.setFont (makeXvFont (11.0f * sc, juce::Font::plain));
-            g.drawText ("Tocá una cuerda: se colorean unísonos, octavas y escalas sugeridas",
+            g.drawText (juce::String::fromUTF8 ("Toc\xc3\xa1 una cuerda: se colorean uni\xc3\xa1sonos, octavas y escalas sugeridas"),
                         juce::Rectangle<float> (card.getX() + 14.0f * sc, chipsY, card.getWidth() - 28.0f * sc, 21.0f * sc),
                         juce::Justification::centredLeft, false);
         }
@@ -2315,7 +2317,7 @@ private:
         wrongSinceMs   = 0;
         nextTargetMs   = 0;
         processor.setEarTrainingTarget (midi);
-        oidoMsg     = "Oído: tocá " + noteLabel (midi);
+        oidoMsg     = juce::String::fromUTF8 ("O\xc3\xado: toc\xc3\xa1 ") + noteLabel (midi);
         oidoMsgKind = 0;
     }
 
@@ -2342,7 +2344,7 @@ private:
             ++oidoHits;
             ++oidoRounds;
             const float secs = static_cast<float> (t - targetSetMs) / 1000.0f;
-            oidoMsg = "¡Bien! " + noteLabel (oidoTarget) + " en "
+            oidoMsg = juce::String::fromUTF8 ("\xc2\xa1" "Bien! ") + noteLabel (oidoTarget) + " en "
                       + juce::String (secs, 1) + " s  ("
                       + juce::String (oidoHits) + "/" + juce::String (oidoRounds) + ")";
             oidoMsgKind = 1;
@@ -2355,7 +2357,7 @@ private:
             else if (static_cast<juce::int32> (t - wrongSinceMs) > 1000)
             {
                 ++oidoRounds;
-                oidoMsg = "Era " + noteLabel (oidoTarget) + " — tocaste "
+                oidoMsg = "Era " + noteLabel (oidoTarget) + juce::String::fromUTF8 (" \xe2\x80\x94 tocaste ")
                           + noteLabel (r.midiNote) + "  ("
                           + juce::String (oidoHits) + "/" + juce::String (oidoRounds) + ")";
                 oidoMsgKind = 2;
@@ -2424,6 +2426,9 @@ private:
     void closeAllFloatingCardsExcept (juce::Component* keepOpen);
     void toggleTunerCard();
     void toggleNeckCard();
+    void openBassWindow();
+    void closeBassWindow();
+    void toggleBassFullscreen();
     void maybeShowUpdateCard();
     void togglePitchCard();
     void toggleSavePresetCard();
@@ -2461,8 +2466,8 @@ private:
     std::unique_ptr<XVFootswitchButton>    footswitch;
     std::unique_ptr<XVAppleTunerCard>      tunerCard;
     std::unique_ptr<XVNeckCard>            neckCard;
-    bool  bassPanelFullscreen = false;     // el panel tapa toda la ventana
-    int   preBassW = 0, preBassH = 0;      // tamaño de la ventana antes de abrir el panel
+    bool  bassPanelFullscreen = false;                       // la ventana flotante del bajo esta a pantalla completa
+    std::unique_ptr<juce::DocumentWindow> bassFloatWindow;   // ventana flotante del panel del bajo
     std::unique_ptr<XVApplePitchCard>      pitchCard;
     std::unique_ptr<XVAppleSavePresetCard> savePresetCard;
     std::unique_ptr<XVAppleExportCard>     exportCard;

@@ -155,17 +155,17 @@ std::vector<XVFactoryPreset> XVBassPedalAudioProcessor::getBuiltInFactoryPresets
 {
     return {
         //  Nombre                                   LVL    DRV    LOW     MID    HIGH   PRES   BLND   CAB  Aviso de Afinacion
-        { "XV",                                     5.60f, 4.08f,  3.70f, -5.80f, 0.85f, 7.30f, 57.6f, 1,  "Seteo Original XV  |  Afinacion estandar (E A D G)" },
-        { "Jimmy Eat World - The Middle",           5.90f, 3.10f,  2.40f, -0.60f, 1.60f, 4.20f, 48.0f, 1,  "Afinacion del tema: Drop D (4ta cuerda en D)" },
-        { "The Ataris - In This Diary",             5.60f, 4.60f,  2.20f,  1.40f, 2.00f, 5.80f, 64.0f, 1,  "Afinacion del tema: Mi bemol (Eb)  -  Tip: Pitch -1 st" },
-        { "blink-182 - Dance With Me",              5.40f, 6.60f,  3.20f, -3.40f, 2.00f, 8.20f, 78.0f, 1,  "Afinacion del tema: Estandar (E A D G)" },
-        { "NFG - Failure's Not Flattering",         5.50f, 6.20f,  3.40f, -4.20f, 2.80f, 7.80f, 74.0f, 1,  "Afinacion del tema: Drop D / Estandar" },
-        { "Neck Deep - Heartbreak Century",         5.40f, 7.20f,  3.50f, -3.80f, 2.60f, 8.80f, 76.0f, 1,  "Afinacion del tema: Mi bemol (Eb)  -  Tip: Pitch -1 st" },
-        { "ADTR - All I Want",                      5.40f, 7.80f,  3.00f, -3.20f, 3.20f, 9.00f, 82.0f, 1,  "Afinacion del tema: Drop C (C G C F)" },
-        { "FYS - Learn To Love The Lie",            4.90f, 8.10f,  3.80f,  1.60f, 1.80f, 6.80f, 72.0f, 0,  "Afinacion del tema: D Standard  -  Tip: Pitch -2 st" },
-        { "NOFX - Stickin' In My Eye",              6.10f, 3.60f,  1.80f, -2.60f, 3.80f, 8.40f, 54.0f, 1,  "Afinacion del tema: Estandar (E A D G)" },
-        { "Yellowcard - Ocean Avenue",              5.40f, 4.50f,  3.20f, -2.20f, 1.20f, 5.20f, 56.0f, 0,  "Afinacion del tema: Drop D (4ta cuerda en D)" },
-        { "Millencolin - Man Or Mouse",             5.30f, 6.80f,  2.60f,  2.20f, 2.40f, 7.60f, 70.0f, 1,  "Afinacion del tema: Estandar (E A D G)" }
+        { "XV",                                     5.60f, 4.08f,  3.70f, -5.80f, 0.85f, 7.30f, 57.6f, 1,  juce::String::fromUTF8 ("Seteo Original XV  |  Afinaci\xc3\xb3n est\xc3\xa1ndar (E A D G)") },
+        { "Jimmy Eat World - The Middle",           5.90f, 3.10f,  2.40f, -0.60f, 1.60f, 4.20f, 48.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Drop D (4ta cuerda en D)") },
+        { "The Ataris - In This Diary",             5.60f, 4.60f,  2.20f,  1.40f, 2.00f, 5.80f, 64.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Mi bemol (Eb)  -  Tip: Pitch -1 st") },
+        { "blink-182 - Dance With Me",              5.40f, 6.60f,  3.20f, -3.40f, 2.00f, 8.20f, 78.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Est\xc3\xa1ndar (E A D G)") },
+        { "NFG - Failure's Not Flattering",         5.50f, 6.20f,  3.40f, -4.20f, 2.80f, 7.80f, 74.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Drop D / Est\xc3\xa1ndar") },
+        { "Neck Deep - Heartbreak Century",         5.40f, 7.20f,  3.50f, -3.80f, 2.60f, 8.80f, 76.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Mi bemol (Eb)  -  Tip: Pitch -1 st") },
+        { "ADTR - All I Want",                      5.40f, 7.80f,  3.00f, -3.20f, 3.20f, 9.00f, 82.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Drop C (C G C F)") },
+        { "FYS - Learn To Love The Lie",            4.90f, 8.10f,  3.80f,  1.60f, 1.80f, 6.80f, 72.0f, 0,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: D Standard  -  Tip: Pitch -2 st") },
+        { "NOFX - Stickin' In My Eye",              6.10f, 3.60f,  1.80f, -2.60f, 3.80f, 8.40f, 54.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Est\xc3\xa1ndar (E A D G)") },
+        { "Yellowcard - Ocean Avenue",              5.40f, 4.50f,  3.20f, -2.20f, 1.20f, 5.20f, 56.0f, 0,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Drop D (4ta cuerda en D)") },
+        { "Millencolin - Man Or Mouse",             5.30f, 6.80f,  2.60f,  2.20f, 2.40f, 7.60f, 70.0f, 1,  juce::String::fromUTF8 ("Afinaci\xc3\xb3n del tema: Est\xc3\xa1ndar (E A D G)") }
     };
 }
 
@@ -344,7 +344,7 @@ void XVBassPedalAudioProcessor::triggerCloudSyncAsync (bool forceNow,
                 if (body.isEmpty())
                 {
                     if (forceNow && onUiMessage)
-                        onUiMessage ("Canal en la nube a\u00fan sin publicar o sin conexi\u00f3n");
+                        onUiMessage (juce::String::fromUTF8 ("Canal en la nube a\xc3\xba sin publicar o sin conexi\xc3\xb3n"));
                     return;
                 }
 
@@ -362,7 +362,8 @@ void XVBassPedalAudioProcessor::triggerCloudSyncAsync (bool forceNow,
                 if (onUiMessage)
                 {
                     if (hasPluginUpdateAvailable())
-                        onUiMessage ("Nueva versi\u00f3n v" + remotePluginVersion + " disponible para descargar");
+                        onUiMessage (juce::String::fromUTF8 ("Nueva versi\xc3\xb3n v") + remotePluginVersion
+                             + juce::String::fromUTF8 (" disponible para descargar"));
                     else if (updatedTotal > 0)
                         onUiMessage ("Nube sincronizada: " + juce::String (updatedTotal) + " presets al dia");
                     else if (forceNow)
@@ -586,9 +587,9 @@ void XVBassPedalAudioProcessor::launchPluginUpdateAsync (std::function<void (con
         {
             if (onUiMessage)
 #if JUCE_WINDOWS
-                onUiMessage ("Instalaci\u00f3n silenciosa iniciada - cierra tu DAW para completarla");
+                onUiMessage (juce::String::fromUTF8 ("Instalaci\xc3\xb3n silenciosa iniciada - cierra tu DAW para completarla"));
 #else
-                onUiMessage ("Instalador pre-descargado - cierra tu DAW para completar la actualizaci\u00f3n");
+                onUiMessage (juce::String::fromUTF8 ("Instalador pre-descargado - cierra tu DAW para completar la actualizaci\xc3\xb3n"));
 #endif
             return;
         }
@@ -601,13 +602,13 @@ void XVBassPedalAudioProcessor::launchPluginUpdateAsync (std::function<void (con
     {
         juce::URL (fallbackWeb).launchInDefaultBrowser();
         if (onUiMessage)
-            onUiMessage ("Abriendo p\u00e1gina de actualizaci\u00f3n oficial...");
+            onUiMessage (juce::String::fromUTF8 ("Abriendo p\xc3\xa1gina de actualizaci\xc3\xb3n oficial..."));
         return;
     }
 
     downloadingUpdate.store (true, std::memory_order_relaxed);
     if (onUiMessage)
-        onUiMessage ("Descargando actualizaci\u00f3n v" + remotePluginVersion + "...");
+        onUiMessage (juce::String::fromUTF8 ("Descargando actualizaci\xc3\xb3n v") + remotePluginVersion + "...");
 
     if (updateDownloadThread != nullptr && updateDownloadThread->isThreadRunning())
         updateDownloadThread->stopThread (1500);
@@ -676,7 +677,7 @@ void XVBassPedalAudioProcessor::launchPluginUpdateAsync (std::function<void (con
                 if (launchedDirect)
                 {
                     if (onUiMessage)
-                        onUiMessage ("Instalador abierto - cierra tu DAW para completar la actualizaci\u00f3n");
+                        onUiMessage (juce::String::fromUTF8 ("Instalador abierto - cierra tu DAW para completar la actualizaci\xc3\xb3n"));
                 }
                 else
                 {

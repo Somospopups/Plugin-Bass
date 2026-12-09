@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "pluginVersion": "1.11.0",
-  "presetsRevision": 1,
-  "updateNotes": "Se corrigieron los problemas del panel del bajo: los tres bajos ahora se ven del mismo tamaño y con cuerdas, el panel ocupa exactamente el ancho del pedal y desapareció la línea negra debajo. Además todas las palabras de la interfaz ya llevan sus acentos correctos.",
+  "pluginVersion": "1.12.0",
+  "presetsRevision": 2,
+  "updateNotes": "El panel del bajo ahora se abre en una ventana flotante grande y cómoda, con el bajo de punta a punta. Se eliminó la franja gris inferior del pedal y todos los textos de la interfaz están ahora con sus acentos correctos.",
   "downloadUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "downloadUrlWin": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "pkgDirectUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest/download/Instalar_XV_Bass_Pedal_Mac_Universal.pkg",
@@ -18,7 +18,7 @@
       "presenceDb": 7.3,
       "blendPct": 57.6,
       "cabIndex": 1,
-      "tuningHint": "Seteo Original XV  |  Afinacion estandar (E A D G)"
+      "tuningHint": "Seteo Original XV  |  Afinación estándar (E A D G)"
     },
     {
       "name": "Jimmy Eat World - The Middle",
@@ -30,7 +30,7 @@
       "presenceDb": 4.2,
       "blendPct": 48.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Drop D (4ta cuerda en D)"
+      "tuningHint": "Afinación del tema: Drop D (4ta cuerda en D)"
     },
     {
       "name": "The Ataris - In This Diary",
@@ -42,7 +42,7 @@
       "presenceDb": 5.8,
       "blendPct": 64.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Eb (-1 st en Pitch)"
+      "tuningHint": "Afinación del tema: Eb (-1 st en Pitch)"
     },
     {
       "name": "blink-182 - Dance With Me",
@@ -54,7 +54,7 @@
       "presenceDb": 8.2,
       "blendPct": 78.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Estandar (E A D G)"
+      "tuningHint": "Afinación del tema: Estándar (E A D G)"
     },
     {
       "name": "NFG - Failure's Not Flattering",
@@ -66,7 +66,7 @@
       "presenceDb": 7.8,
       "blendPct": 74.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Drop D / Estandar"
+      "tuningHint": "Afinación del tema: Drop D / Estándar"
     },
     {
       "name": "Neck Deep - Heartbreak Century",
@@ -78,7 +78,7 @@
       "presenceDb": 8.8,
       "blendPct": 76.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Eb (-1 st en Pitch)"
+      "tuningHint": "Afinación del tema: Eb (-1 st en Pitch)"
     },
     {
       "name": "ADTR - All I Want",
@@ -90,7 +90,7 @@
       "presenceDb": 9.0,
       "blendPct": 82.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Drop C (C G C F)"
+      "tuningHint": "Afinación del tema: Drop C (C G C F)"
     },
     {
       "name": "FYS - Learn To Love The Lie",
@@ -102,7 +102,7 @@
       "presenceDb": 6.8,
       "blendPct": 72.0,
       "cabIndex": 0,
-      "tuningHint": "Afinacion del tema: D Standard (-2 st en Pitch)"
+      "tuningHint": "Afinación del tema: D Standard (-2 st en Pitch)"
     },
     {
       "name": "NOFX - Stickin' In My Eye",
@@ -114,7 +114,7 @@
       "presenceDb": 8.4,
       "blendPct": 54.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Estandar (E A D G)"
+      "tuningHint": "Afinación del tema: Estándar (E A D G)"
     },
     {
       "name": "Yellowcard - Ocean Avenue",
@@ -126,7 +126,7 @@
       "presenceDb": 5.2,
       "blendPct": 56.0,
       "cabIndex": 0,
-      "tuningHint": "Afinacion del tema: Drop D (4ta cuerda en D)"
+      "tuningHint": "Afinación del tema: Drop D (4ta cuerda en D)"
     },
     {
       "name": "Millencolin - Man Or Mouse",
@@ -138,7 +138,7 @@
       "presenceDb": 7.6,
       "blendPct": 70.0,
       "cabIndex": 1,
-      "tuningHint": "Afinacion del tema: Estandar (E A D G)"
+      "tuningHint": "Afinación del tema: Estándar (E A D G)"
     }
   ],
   "ipaDirectUrlIos": "https://github.com/Somospopups/Plugin-Bass/releases/latest/download/XV_Bass_Pedal_iPad_iOS12.ipa",
