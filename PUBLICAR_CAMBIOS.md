@@ -81,6 +81,10 @@ python3 -c "import yaml; yaml.safe_load(open('.github/workflows/build_plugins.ym
 
 No preparar el ZIP si falla algo.
 
+Si el CI de GitHub falla en un build, los pasos "Publicar errores ..."
+vuelcan las lineas de error a `::error::` (annotations) y al step summary
+— se pueden leer por la API publica de check-runs sin iniciar sesion.
+
 ## 5. Commit limpio
 
 La identidad del repo ya está configurada (no cambiarla). Un commit por
@@ -153,6 +157,15 @@ cd /d "%TMPDIR%"
 echo [2/4] Aplicando la actualizacion...
 git fetch "%~dp0cambio-<tema>.bundle" HEAD
 if errorlevel 1 goto :error
+
+git merge-base --is-ancestor FETCH_HEAD origin/main
+if not errorlevel 1 (
+  echo.
+  echo Esta actualizacion YA estaba publicada. No hay nada que hacer.
+  rmdir /s /q "%TMPDIR%" >nul 2>nul
+  pause
+  exit /b 0
+)
 
 git -c user.name="Arena Agent" -c user.email="arena-agent@users.noreply.github.com" cherry-pick origin/main..FETCH_HEAD
 if errorlevel 1 (

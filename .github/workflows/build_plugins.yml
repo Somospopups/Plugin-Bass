@@ -27,7 +27,10 @@ jobs:
         run: git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git /tmp/JUCE
 
       - name: Build Native Standalone iPad App (iOS 12.0+ arm64)
+        shell: bash
         run: |
+          set -o pipefail
+          (
           cmake -B build-ios-app -G Xcode \
             -DJUCE_DIR=/tmp/JUCE \
             -DCMAKE_SYSTEM_NAME=iOS \
@@ -56,6 +59,14 @@ jobs:
           cp -R "$APP_DIR" "Payload/XV Bass Pedal.app"
           zip -r -9 XV_Bass_Pedal_iPad_iOS12.ipa Payload
           rm -rf Payload
+          ) 2>&1 | tee build_ios.log
+
+      - name: Publicar errores iOS (lectura publica)
+        if: failure()
+        shell: bash
+        run: |
+          { echo '### Errores del build iOS'; grep -m 40 -E 'error:|fatal error|undefined symbol|Undefined symbols|BUILD FAILED' build_ios.log || echo '_(sin lineas de error en build_ios.log)_'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -m 10 -E 'error:|fatal error|BUILD FAILED' build_ios.log | cut -c1-400 | while IFS= read -r l; do echo "::error::[iOS] $l"; done || true
 
       - name: Build Native iPad App + GarageBand AUv3 Extension (iOS 12.0+ arm64)
         continue-on-error: true
@@ -111,7 +122,15 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET="10.15"
 
       - name: Build Plugin Bundles
-        run: cmake --build build --config Release --parallel
+        shell: bash
+        run: cmake --build build --config Release --parallel 2>&1 | tee build_mac.log
+
+      - name: Publicar errores macOS (lectura publica)
+        if: failure()
+        shell: bash
+        run: |
+          { echo '### Errores del build macOS'; grep -m 40 -E 'error:|fatal error|undefined symbol|Undefined symbols|Error [0-9]' build_mac.log || echo '_(sin lineas de error en build_mac.log)_'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -m 10 -E 'error:|fatal error|undefined symbol' build_mac.log | cut -c1-400 | while IFS= read -r l; do echo "::error::[macOS] $l"; done || true
 
       - name: Ad-hoc Codesign & Build Native macOS .pkg Installer
         run: |
@@ -172,7 +191,15 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Plugin
-        run: cmake --build build --config Release --parallel
+        shell: bash
+        run: cmake --build build --config Release --parallel 2>&1 | tee build_win.log
+
+      - name: Publicar errores Windows (lectura publica)
+        if: failure()
+        shell: bash
+        run: |
+          { echo '### Errores del build Windows'; grep -m 40 -E 'error C[0-9]+|error LNK[0-9]+|error MSB[0-9]+|fatal error|error:' build_win.log || echo '_(sin lineas de error en build_win.log)_'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -m 10 -E 'error C[0-9]+|error LNK[0-9]+|error MSB[0-9]+|fatal error' build_win.log | cut -c1-400 | while IFS= read -r l; do echo "::error::[Windows] $l"; done || true
 
       - name: Build NSIS Windows Installer (.exe)
         shell: pwsh
