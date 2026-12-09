@@ -90,6 +90,9 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
     if (audioProcessor.isTunerActive())
         tunerCard->setVisible (true);
 
+    neckCard = std::make_unique<XVNeckCard> (audioProcessor, [this] { toggleNeckCard(); });
+    addChildComponent (*neckCard);
+
     pitchCard = std::make_unique<XVApplePitchCard> (
         audioProcessor,
         [this] (const juce::String& msg) { showHudMessage (msg); repaint(); },
@@ -195,6 +198,8 @@ void XVBassPedalAudioProcessorEditor::closeAllFloatingCardsExcept (juce::Compone
         if (audioProcessor.isTunerMuted())
             audioProcessor.setTunerMuted (false);
     }
+    if (neckCard != nullptr && neckCard.get() != keepOpen && neckCard->isVisible())
+        neckCard->setVisible (false);
     if (pitchCard != nullptr && pitchCard.get() != keepOpen && pitchCard->isVisible())
         pitchCard->setVisible (false);
     if (savePresetCard != nullptr && savePresetCard.get() != keepOpen && savePresetCard->isVisible())
@@ -229,6 +234,13 @@ void XVBassPedalAudioProcessorEditor::toggleTunerCard()
     audioProcessor.setTunerActive (nextOpen);
     if (! nextOpen && audioProcessor.isTunerMuted())
         audioProcessor.setTunerMuted (false);
+    repaint();
+}
+
+void XVBassPedalAudioProcessorEditor::toggleNeckCard()
+{
+    closeAllFloatingCardsExcept (neckCard.get());
+    neckCard->setVisible (! neckCard->isVisible());
     repaint();
 }
 
@@ -396,10 +408,15 @@ void XVBassPedalAudioProcessorEditor::timerCallback()
 {
     bool needsRepaint = false;
 
-    if (tunerCard != nullptr && tunerCard->isVisible())
+    const bool tunerVisible = tunerCard != nullptr && tunerCard->isVisible();
+    const bool neckVisible  = neckCard  != nullptr && neckCard->isVisible();
+    if (tunerVisible || neckVisible)
     {
         latestTunerReading = audioProcessor.getTuner().analyze();
-        tunerCard->updateReading (latestTunerReading);
+        if (tunerVisible)
+            tunerCard->updateReading (latestTunerReading);
+        if (neckVisible)
+            neckCard->updateReading (latestTunerReading);
         needsRepaint = true;
     }
 
@@ -424,6 +441,7 @@ void XVBassPedalAudioProcessorEditor::mouseMove (const juce::MouseEvent& e)
     const auto pt = e.position;
     const bool hTuner  = tunerPillRect.contains (pt);
     const bool hPitch  = pitchPillRect.contains (pt);
+    const bool hNeck   = neckPillRect.contains (pt);
     const bool hPrev   = prevArrowRect.contains (pt);
     const bool hPreset = presetPillRect.contains (pt);
     const bool hNext   = nextArrowRect.contains (pt);
@@ -431,12 +449,13 @@ void XVBassPedalAudioProcessorEditor::mouseMove (const juce::MouseEvent& e)
     const bool hExport = exportPillRect.contains (pt);
     const bool hUpdate = audioProcessor.hasPluginUpdateAvailable() && updateBadgeRect.contains (pt);
 
-    if (hTuner != hoverTunerPill || hPitch != hoverPitchPill || hPrev != hoverPrevArrow
+    if (hTuner != hoverTunerPill || hPitch != hoverPitchPill || hNeck != hoverNeckPill || hPrev != hoverPrevArrow
         || hPreset != hoverPresetPill || hNext != hoverNextArrow
         || hSave != hoverSavePill || hExport != hoverExportPill || hUpdate != hoverUpdateBadge)
     {
         hoverTunerPill   = hTuner;
         hoverPitchPill   = hPitch;
+        hoverNeckPill    = hNeck;
         hoverPrevArrow   = hPrev;
         hoverPresetPill  = hPreset;
         hoverNextArrow   = hNext;
@@ -444,7 +463,7 @@ void XVBassPedalAudioProcessorEditor::mouseMove (const juce::MouseEvent& e)
         hoverExportPill  = hExport;
         hoverUpdateBadge = hUpdate;
 
-        const bool anyPill = (hTuner || hPitch || hPrev || hPreset || hNext || hSave || hExport || hUpdate);
+        const bool anyPill = (hTuner || hPitch || hNeck || hPrev || hPreset || hNext || hSave || hExport || hUpdate);
         setMouseCursor (anyPill ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
         repaint();
     }
@@ -470,6 +489,7 @@ void XVBassPedalAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 
     if (tunerPillRect.expanded (4.0f).contains (pt))  { toggleTunerCard();      return; }
     if (pitchPillRect.expanded (4.0f).contains (pt))  { togglePitchCard();      return; }
+    if (neckPillRect.expanded (4.0f).contains (pt))   { toggleNeckCard();       return; }
     if (savePillRect.expanded (4.0f).contains (pt))   { toggleSavePresetCard(); return; }
     if (exportPillRect.expanded (4.0f).contains (pt)) { toggleExportCard();     return; }
 
@@ -504,6 +524,8 @@ void XVBassPedalAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
     // Cerrar cualquier tarjeta abierta al hacer clic fuera
     if (tunerCard != nullptr && tunerCard->isVisible() && ! tunerCard->getBounds().toFloat().contains (pt))
         toggleTunerCard();
+    if (neckCard != nullptr && neckCard->isVisible() && ! neckCard->getBounds().toFloat().contains (pt))
+        toggleNeckCard();
     if (pitchCard != nullptr && pitchCard->isVisible() && ! pitchCard->getBounds().toFloat().contains (pt))
     {
         pitchCard->setVisible (false);
@@ -637,6 +659,26 @@ void XVBassPedalAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText (pitchLbl,
                 juce::Rectangle<float> (pStart + pIconH * 1.4f + pGap - 1.0f, pitchPillRect.getY(),
                                         pTxtW + 8.0f, pitchPillRect.getHeight()),
+                juce::Justification::centredLeft, false);
+
+    // Píldora: "Mástil" (diapasón en pantalla)
+    const bool neckOpen = (neckCard != nullptr && neckCard->isVisible());
+    g.setColour (neckOpen ? juce::Colour (0xf2132028)
+                          : juce::Colour (hoverNeckPill ? 0xe825252b : 0xdc18181d));
+    g.fillRoundedRectangle (neckPillRect, pillRadius);
+    g.setColour (juce::Colour (0xff64d2ff).withAlpha (neckOpen ? 0.72f : 0.36f));
+    g.drawRoundedRectangle (neckPillRect, pillRadius, 1.0f);
+
+    g.setFont (boldFont);
+    const float nTxtW  = measureXvStringWidth (boldFont, "Mástil");
+    const float nUnitW = dotR * 2.0f + dotGap + nTxtW;
+    const float nStart = neckPillRect.getCentreX() - nUnitW * 0.5f;
+    g.setColour (neckOpen ? juce::Colour (0xff64d2ff) : juce::Colour (0xffa1a1aa));
+    g.fillEllipse (nStart, neckPillRect.getCentreY() - dotR, dotR * 2.0f, dotR * 2.0f);
+    g.setColour (juce::Colour (0xfff5f5f7));
+    g.drawText ("Mástil",
+                juce::Rectangle<float> (nStart + dotR * 2.0f + dotGap - 2.0f, neckPillRect.getY(),
+                                        nTxtW + 8.0f, neckPillRect.getHeight()),
                 juce::Justification::centredLeft, false);
 
     // 3. Cápsula central de Presets: "< | ★ Nombre Preset ▾ | >"
@@ -811,13 +853,14 @@ void XVBassPedalAudioProcessorEditor::resized()
     if (footswitch)
         footswitch->setBounds (mapPedalRect (166.0f, 734.0f, 220.0f, 220.0f));
 
-    // 5 Píldoras flotantes simétricas centradas sobre el eje del chasis (x_plate = 693)
+    // 6 Píldoras flotantes simétricas centradas sobre el eje del chasis (x_plate = 693)
     const float cxPedal = ox + (693.0f + kPedalOffsetX) * s;
     const float pillY   = oy + 20.0f * s;
     const float pillH   = 45.0f * s;
 
     const float wTuner  = 152.0f * s;
     const float wPitch  = 140.0f * s;
+    const float wNeck   = 138.0f * s;
     const float wMid    = 394.0f * s;
     const float arrowW  =  39.0f * s;
     const float wSave   = 146.0f * s;
@@ -825,13 +868,14 @@ void XVBassPedalAudioProcessorEditor::resized()
     const float gapIn   =  11.0f * s;
     const float gapMid  =  14.0f * s;
 
-    const float totalW  = wTuner + gapIn + wPitch + gapMid + wMid + gapMid + wSave + gapIn + wExport;
+    const float totalW  = wTuner + gapIn + wPitch + gapIn + wNeck + gapMid + wMid + gapMid + wSave + gapIn + wExport;
     const float startX  = cxPedal - totalW * 0.5f;
 
     tunerPillRect  = { startX, pillY, wTuner, pillH };
     pitchPillRect  = { tunerPillRect.getRight() + gapIn, pillY, wPitch, pillH };
+    neckPillRect   = { pitchPillRect.getRight() + gapIn, pillY, wNeck, pillH };
 
-    const float capX = pitchPillRect.getRight() + gapMid;
+    const float capX = neckPillRect.getRight() + gapMid;
     prevArrowRect  = { capX, pillY, arrowW, pillH };
     presetPillRect = { capX + arrowW, pillY, wMid - 2.0f * arrowW, pillH };
     nextArrowRect  = { capX + wMid - arrowW, pillY, arrowW, pillH };
@@ -849,6 +893,13 @@ void XVBassPedalAudioProcessorEditor::resized()
         const int tw = juce::roundToInt (510.0f * s);
         const int th = juce::roundToInt (300.0f * s);
         tunerCard->setBounds (juce::roundToInt (cxPedal) - tw / 2, cardTopY, tw, th);
+    }
+
+    if (neckCard != nullptr)
+    {
+        const int nw = juce::roundToInt (660.0f * s);
+        const int nh = juce::roundToInt (310.0f * s);
+        neckCard->setBounds (juce::roundToInt (cxPedal) - nw / 2, cardTopY, nw, nh);
     }
 
     if (updateCard != nullptr)
