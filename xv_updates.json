@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "pluginVersion": "1.6.0",
+  "pluginVersion": "1.7.0",
   "presetsRevision": 1,
-  "updateNotes": "XV Bass Pedal v6.0 Custom Edition: 11 presets personalizados (XV + 10 canciones), avisos de afinacion, exportador Studio Bi-Amp para M-VAVE Blackbox y Sync Automatico en la Nube.",
+  "updateNotes": "Afinaciones alternativas (Mi estándar, Drop D, Re estándar, Drop C, Si estándar 5a y Cromático) con guía subir/aflojar por cuerda, notas en do-re-mi, tests de precisión en CI y aviso de actualización al abrir el plugin.",
   "downloadUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "downloadUrlWin": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "pkgDirectUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest/download/Instalar_XV_Bass_Pedal_Mac_Universal.pkg",
