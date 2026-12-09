@@ -175,7 +175,7 @@ XVBassPedalAudioProcessorEditor::XVBassPedalAudioProcessorEditor (XVBassPedalAud
     }
 #else
     setResizable (true, true);
-    setResizeLimits (520, juce::roundToInt (520.0 / aspect), 1347, juce::roundToInt (kRefHeight + 340.0f));
+    setResizeLimits (520, juce::roundToInt (520.0 / aspect), 1347, juce::roundToInt (kRefHeight + 430.0f));
     getConstrainer()->setFixedAspectRatio (aspect);
 
     // Tamaño inicial adaptativo según la pantalla (ideal tanto en notebooks 1366x768 como en monitores grandes)
@@ -278,8 +278,8 @@ void XVBassPedalAudioProcessorEditor::toggleNeckCard()
         if (getConstrainer() != nullptr)
             getConstrainer()->setFixedAspectRatio (0.0);
         const float s = juce::jmin (getWidth() / kRefWidth, getHeight() / kRefHeight);
-        const int wantH = getHeight() + juce::roundToInt (326.0f * s);
-        setSize (getWidth(), juce::jmin (wantH, juce::roundToInt (kRefHeight + 340.0f)));
+        const int wantH = getHeight() + juce::roundToInt (416.0f * s);
+        setSize (getWidth(), juce::jmin (wantH, juce::roundToInt (kRefHeight + 430.0f)));
     }
     else
     {
@@ -1023,9 +1023,14 @@ void XVBassPedalAudioProcessorEditor::resized()
         }
         else
         {
-            // Panel debajo del pedal, del ancho completo de la ventana (= ancho del pedal)
-            const int py = juce::roundToInt (oy + (kRefHeight + 6.0f) * s);
-            neckCard->setBounds (0, py, getWidth(), juce::jmax (140, getHeight() - py));
+            // Panel debajo del pedal: mismo ancho visible que el chasis del pedal
+            const int plateL = juce::roundToInt (ox + kPedalOffsetX * s);
+            const int plateR = plateL + juce::roundToInt (kPlateWidth * s);
+            const int px = juce::jmax (0, plateL);
+            const int pr = juce::jmin (getWidth(), plateR);
+            // pegado al chasis: las esquinas redondeadas caen SOBRE el plate
+            const int py = juce::roundToInt (oy + (kPedalOffsetY + kPlateHeight - 30.0f) * s);
+            neckCard->setBounds (px, py, juce::jmax (200, pr - px), juce::jmax (140, getHeight() - py));
         }
     }
 

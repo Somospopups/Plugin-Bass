@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "pluginVersion": "1.10.0",
+  "pluginVersion": "1.11.0",
   "presetsRevision": 1,
-  "updateNotes": "Panel del bajo debajo del pedal, del ancho del pedal, con boton de fullscreen para desmontarlo; tercer bajo Squier Japan 92 (azul) con selector A/B/C; metronomo tap y Pitch para ensayar siguen en el panel.",
+  "updateNotes": "Se corrigieron los problemas del panel del bajo: los tres bajos ahora se ven del mismo tamaño y con cuerdas, el panel ocupa exactamente el ancho del pedal y desapareció la línea negra debajo. Además todas las palabras de la interfaz ya llevan sus acentos correctos.",
   "downloadUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "downloadUrlWin": "https://github.com/Somospopups/Plugin-Bass/releases/latest",
   "pkgDirectUrlMac": "https://github.com/Somospopups/Plugin-Bass/releases/latest/download/Instalar_XV_Bass_Pedal_Mac_Universal.pkg",

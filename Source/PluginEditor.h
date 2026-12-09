@@ -1751,11 +1751,6 @@ public:
         const float w   = b.getWidth();
         const float sc  = juce::jmin (w / 660.0f, b.getHeight() / 310.0f);
 
-        juce::DropShadow cardShadow (juce::Colours::black.withAlpha (0.68f),
-                                     juce::roundToInt (22.0f * sc),
-                                     { 0, juce::roundToInt (9.0f * sc) });
-        cardShadow.drawForRectangle (g, getLocalBounds().reduced (juce::roundToInt (4.0f * sc)));
-
         const auto card = b.reduced (4.0f * sc);
         g.setColour (juce::Colour (0xf316161a));
         g.fillRoundedRectangle (card, 20.0f * sc);
@@ -1855,7 +1850,7 @@ public:
         const float boxX   = card.getX() + 14.0f * sc + labelW;
         const float boxR   = card.getRight() - 14.0f * sc;
         const float boxY   = topY + 29.0f * sc;
-        const float boxH   = 170.0f * sc;
+        const float boxH   = 195.0f * sc;
 
         float imgX = boxX, imgY = boxY, dispW = boxR - boxX, dispH = boxH;
         if (img.isValid())

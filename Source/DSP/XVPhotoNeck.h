@@ -31,9 +31,10 @@ inline constexpr PhotoNeckGeom kPhotoNeckSquier {
     0.808824f, 0.740196f, {{ 0.433594f, 0.478516f, 0.519531f, 0.568359f }}
 };
 
-// Sterling: nut en1291/1484, escala1117 px, cuerdas y =293,313,332,350 sobre638.
+// Sterling (foto con cuerdas): nut en1290/1490 del recorte, escala1117 px,
+// cuerdas y =291,311,330,348 sobre638.
 inline constexpr PhotoNeckGeom kPhotoNeckSterling {
-    0.869946f, 0.752695f, {{ 0.459248f, 0.490596f, 0.520376f, 0.548589f }}
+    0.865772f, 0.749664f, {{ 0.456113f, 0.487461f, 0.517241f, 0.545455f }}
 };
 
 // Squier Japan 1992 "Famous" (azul): nut en1468/1835, escala1350 px,

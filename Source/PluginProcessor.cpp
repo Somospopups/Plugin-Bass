@@ -344,7 +344,7 @@ void XVBassPedalAudioProcessor::triggerCloudSyncAsync (bool forceNow,
                 if (body.isEmpty())
                 {
                     if (forceNow && onUiMessage)
-                        onUiMessage ("Canal en la nube aun sin publicar o sin conexion");
+                        onUiMessage ("Canal en la nube a\u00fan sin publicar o sin conexi\u00f3n");
                     return;
                 }
 
@@ -362,7 +362,7 @@ void XVBassPedalAudioProcessor::triggerCloudSyncAsync (bool forceNow,
                 if (onUiMessage)
                 {
                     if (hasPluginUpdateAvailable())
-                        onUiMessage ("Nueva version v" + remotePluginVersion + " disponible para descargar");
+                        onUiMessage ("Nueva versi\u00f3n v" + remotePluginVersion + " disponible para descargar");
                     else if (updatedTotal > 0)
                         onUiMessage ("Nube sincronizada: " + juce::String (updatedTotal) + " presets al dia");
                     else if (forceNow)
@@ -586,9 +586,9 @@ void XVBassPedalAudioProcessor::launchPluginUpdateAsync (std::function<void (con
         {
             if (onUiMessage)
 #if JUCE_WINDOWS
-                onUiMessage ("Instalacion silenciosa iniciada - cierra tu DAW para completarla");
+                onUiMessage ("Instalaci\u00f3n silenciosa iniciada - cierra tu DAW para completarla");
 #else
-                onUiMessage ("Instalador pre-descargado - cierra tu DAW para completar la actualizacion");
+                onUiMessage ("Instalador pre-descargado - cierra tu DAW para completar la actualizaci\u00f3n");
 #endif
             return;
         }
@@ -601,13 +601,13 @@ void XVBassPedalAudioProcessor::launchPluginUpdateAsync (std::function<void (con
     {
         juce::URL (fallbackWeb).launchInDefaultBrowser();
         if (onUiMessage)
-            onUiMessage ("Abriendo pagina de actualizacion oficial...");
+            onUiMessage ("Abriendo p\u00e1gina de actualizaci\u00f3n oficial...");
         return;
     }
 
     downloadingUpdate.store (true, std::memory_order_relaxed);
     if (onUiMessage)
-        onUiMessage ("Descargando actualizacion v" + remotePluginVersion + "...");
+        onUiMessage ("Descargando actualizaci\u00f3n v" + remotePluginVersion + "...");
 
     if (updateDownloadThread != nullptr && updateDownloadThread->isThreadRunning())
         updateDownloadThread->stopThread (1500);
@@ -676,7 +676,7 @@ void XVBassPedalAudioProcessor::launchPluginUpdateAsync (std::function<void (con
                 if (launchedDirect)
                 {
                     if (onUiMessage)
-                        onUiMessage ("Instalador abierto - cierra tu DAW para completar la actualizacion");
+                        onUiMessage ("Instalador abierto - cierra tu DAW para completar la actualizaci\u00f3n");
                 }
                 else
                 {
