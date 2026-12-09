@@ -140,6 +140,10 @@ target_compile_definitions(XVBassPedal
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
+        # El JuceHeader generado inyecta "using namespace juce;" por defecto, y eso
+        # hace ambiguous Point/Component frente al SDK de Apple (MacTypes.h) al
+        # compilar para macOS/iOS. Nuestro codigo siempre usa el prefijo juce::.
+        DONT_SET_USING_JUCE_NAMESPACE=1
 )
 
 if(NOT MSVC AND NOT MINGW)
