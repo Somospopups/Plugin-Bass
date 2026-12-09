@@ -197,6 +197,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Guardia de version (kPluginVersion == xv_updates.json)
+        run: |
+          python3 - <<'PY2'
+          import json, re, sys
+          hdr = open('Source/PluginProcessor.h', encoding='utf-8').read()
+          m = re.search(r'kPluginVersion\s*=\s*"([^"]+)"', hdr)
+          man = json.load(open('xv_updates.json', encoding='utf-8')).get('pluginVersion')
+          if not m or m.group(1) != man:
+              print(f"::error::Version descuadrada: codigo={m.group(1) if m else '?'} manifiesto={man}. Correr tools/bump_version.py")
+              sys.exit(1)
+          print(f"Version sincronizada: {man}")
+          PY2
+
       - name: Download Built Installers
         uses: actions/download-artifact@v4
         with:
